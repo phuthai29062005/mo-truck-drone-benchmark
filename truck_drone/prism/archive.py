@@ -25,3 +25,30 @@ class ParetoArchive:
         kept.append(individual)
         self.members = kept
         return True
+
+    def gap_ends(self):
+        members = []
+        for member in self.members:
+            members.append(member)
+            
+        def key(member):
+            return member.objectives[0]
+        
+        members.sort(key=key)
+        if len(members) < 2:
+            return members
+        
+        best_area = None
+        best_k = None
+        for k in range(len(members) - 1):
+            left = members[k].objectives
+            right = members[k + 1].objectives
+            
+            area = (right[0] - left[0]) * (left[1] - right[1])
+            if best_area is None or area > best_area:
+                best_area = area
+                best_k = k
+        
+        return [members[best_k], members[best_k + 1]]
+    
+    

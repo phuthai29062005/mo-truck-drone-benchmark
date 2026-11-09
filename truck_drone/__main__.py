@@ -15,10 +15,10 @@ def main():
     parser.add_argument("--population", type=int, default=100)
     parser.add_argument("--evaluations", type=int, default=500000)
     parser.add_argument("--time-limit", type=float, default=600)
-    parser.add_argument("--M", type=int, default=5)
+    parser.add_argument("--M", type=int, help="Explicit experimental override; default is the instance's fleet_size")
     parser.add_argument("--eps-L", "--eps_L", dest="eps_L", type=float, default=50)
     parser.add_argument("--truck-capacity", type=float, help="Explicit experimental override; does not edit the instance")
-    parser.add_argument("--eta-c", type=float, default=1.0)
+    parser.add_argument("--eta-c", type=float, help="Explicit experimental override; default is the instance value")
     parser.add_argument("--seed", type=int, default=42, help="First seed; subsequent runs increment it")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
@@ -39,8 +39,8 @@ def main():
                 for run in range(1, args.runs+1):
                     seed = args.seed + run - 1
                     result = optimize(problem, algorithm, args.population, args.evaluations, args.time_limit, seed)
-                    result.update(instance=path.stem, algorithm=algorithm, n_pairs=args.M,
-                                  eps_L=args.eps_L, truck_capacity=problem.capacity, eta_c=args.eta_c,
+                    result.update(instance=path.stem, algorithm=algorithm, n_pairs=problem.n_pairs,
+                                  eps_L=args.eps_L, truck_capacity=problem.capacity, eta_c=problem.eta_c,
                                   seed=seed, run_id=run,
                                   configuration=dict(population_size=args.population,
                                                      max_evaluations=args.evaluations, time_limit=args.time_limit))

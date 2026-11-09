@@ -24,11 +24,11 @@ class Encoding:
     def initial(self, rng, index):
         p = self.problem
         order = list(p.ids)
-        # Ready-time seeds establish viable service sequences; random seeds
-        # preserve exploration. Jitter changes assignments without erasing TWs.
+        # Deadline seeds establish viable service sequences; random seeds
+        # preserve exploration. Jitter changes assignments without erasing deadlines.
         if index % 5 != 4:
             jitter = (index % 5) * 4
-            keys = {i: p.customers[i]["ready_time"] + rng.uniform(-jitter, jitter) for i in order}
+            keys = {i: p.customers[i]["due_time"] + rng.uniform(-jitter, jitter) for i in order}
             order.sort(key=keys.get)
         else:
             rng.shuffle(order)
@@ -42,8 +42,8 @@ class Encoding:
             choices = available or list(range(p.n_pairs))
             def score(k):
                 arrival = clocks[k] + p.dist[tails[k], i] * p.p["detour_factor"] / p.p["truck_speed"]
-                finish = max(arrival, c["ready_time"]) + c["service_time"]
-                return max(0, finish - c["due_time"]) * 100 + finish + loads[k] * 0.02
+                start = max(arrival, c["ready_time"])
+                return max(0, start - c["due_time"]) * 100 + start + c["service_time"] + loads[k] * 0.02
             k = min(choices, key=score)
             pairs[self.index[i]] = k
             clocks[k] = max(clocks[k] + p.dist[tails[k], i] / p.p["truck_speed"], c["ready_time"]) + c["service_time"]

@@ -50,8 +50,9 @@ def route_tardiness(problem, route):
     for i in route:
         customer = problem.customers[i]
         clock += problem.dist[previous, i] * factor
-        clock = max(clock, customer["ready_time"]) + customer["service_time"]
-        total = total + max(0.0, clock - customer["due_time"])
+        start = max(clock, customer["ready_time"])
+        total = total + max(0.0, start - customer["due_time"])
+        clock = start + customer["service_time"]
         previous = i
     return total
 
@@ -93,11 +94,11 @@ def related_removal(problem, routes, q, rng):
     for i in customers:
         if problem.dist[seed, i] > far:
             far = problem.dist[seed, i]
-    ready = problem.customers[seed]["ready_time"]
+    due = problem.customers[seed]["due_time"]
     horizon = problem.instance["horizon"]
-    
+
     def score(i):
-        gap = abs(problem.customers[i]["ready_time"] - ready)
+        gap = abs(problem.customers[i]["due_time"] - due)
         return problem.dist[seed, i] / far + gap / horizon
     
     customers.sort(key=score)

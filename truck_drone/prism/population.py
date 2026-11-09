@@ -1,5 +1,9 @@
 """The population of giant tours and how parents are drawn from it."""
 
+from .alns import tw_insert
+
+INSERT_WEIGHT = 10.0    # the same tardiness weight the ALNS repair uses
+
 
 class Population:
     def __init__(self, decoder, size, rng):
@@ -8,7 +12,16 @@ class Population:
         self.members = []
         for index in range(size):
             tour = self.varied_tour(index)
-            self.members.append(decoder.decode(tour))
+            self.members.append(self.build(tour))
+
+    def build(self, tour):
+        # Insert customers one by one into empty routes, watching time windows.
+        problem = self.decoder.problem
+        routes = []
+        for k in range(problem.n_pairs):
+            routes.append([])
+        tw_insert(problem, routes, tour, INSERT_WEIGHT)
+        return self.decoder.decode_routes(routes)
 
     def __len__(self):
         return len(self.members)
@@ -26,7 +39,7 @@ class Population:
         jitter = (index % 5) * 4.0
 
         def key(i):
-            return problem.customers[i]["ready_time"] + self.rng.uniform(-jitter, jitter)
+            return problem.customers[i]["due_time"] + self.rng.uniform(-jitter, jitter)
 
         tour.sort(key=key)
         return tour

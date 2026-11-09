@@ -13,7 +13,7 @@ Checks:
   8. Non-dominated front (no dominated solutions)
 
 Usage:
-  python validate_solution.py instance.json solution.json [--eps_L 50] [--M 5]
+  python validate_solution.py instance.json solution.json [--eps_L 50] [--M 25]
 """
 
 import json
@@ -58,7 +58,7 @@ def get_node(inst, node_id):
     raise ValueError(f"Unknown node: {node_id}")
 
 
-def validate_solution(inst, sol, eps_L=50.0, M=5, truck_capacity=None, eta_c=1.0):
+def validate_solution(inst, sol, eps_L=50.0, M=None, truck_capacity=None, eta_c=None):
     """Replay complete routes and compare reported values with the model."""
     from truck_drone.model import Problem
     errors, warnings = [], []
@@ -89,9 +89,9 @@ def validate_solution(inst, sol, eps_L=50.0, M=5, truck_capacity=None, eta_c=1.0
 def validate_front(inst, sol_data, eps_L=None, M=None, truck_capacity=None, eta_c=None):
     """Validate all points with experiment parameters from file unless overridden."""
     eps_L = sol_data.get("eps_L", 50.0) if eps_L is None else eps_L
-    M = sol_data.get("n_pairs", 5) if M is None else M
+    M = sol_data.get("n_pairs", inst.get("fleet_size", 5)) if M is None else M
     truck_capacity = sol_data.get("truck_capacity") if truck_capacity is None else truck_capacity
-    eta_c = sol_data.get("eta_c", 1.0) if eta_c is None else eta_c
+    eta_c = sol_data.get("eta_c") if eta_c is None else eta_c
     errors, warnings = [], []
     front = sol_data.get("pareto_front", [])
     if not front:

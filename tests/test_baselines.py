@@ -4,6 +4,7 @@ import random
 import unittest
 from pathlib import Path
 
+from scripts.generate_instances import read_solomon
 from scripts.validate_solution import validate_front, validate_solution
 from truck_drone.algorithms import Individual, dominates, normalize, optimize, survival
 from truck_drone.encoding import Encoding
@@ -41,14 +42,15 @@ class SimulationTests(unittest.TestCase):
         data["n_customers"] = 1
         return data
 
-    def test_hand_computed_truck_and_completion_tardiness(self):
+    def test_hand_computed_truck_and_start_tardiness(self):
         data = self.single()
         c = data["customers"][0]
-        c.update(ready_time=5, due_time=5, service_time=2, weight=3)
+        c.update(ready_time=5, due_time=4, service_time=2, weight=3)
         ev = Problem(data, 1).simulate([route([0, 1, 0])], schedule=True)
         self.assertEqual(ev.errors, [])
         self.assertEqual(ev.objectives, (8.0, 2.0))
-        self.assertEqual(ev.solution["tardiness"], 6)
+        # Service starts at 5, one unit after the deadline; the 2 units of service do not count.
+        self.assertEqual(ev.solution["tardiness"], 3)
 
     def test_hand_computed_flight_and_hover(self):
         data = self.single()
@@ -66,7 +68,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_drone_early_wait_and_truck_wait(self):
         data = self.single()
-        data["customers"][0].update(ready_time=10, due_time=10)
+        data["customers"][0].update(ready_time=10, due_time=9)
         ev = Problem(data, 1).simulate([route([0, 0], {0: 1})], schedule=True)
         seg = ev.solution["routes"][0]["segments"][0]
         self.assertEqual(ev.solution["makespan"], 13)
@@ -173,11 +175,34 @@ class AlgorithmTests(unittest.TestCase):
         paths = list((Path(__file__).resolve().parents[1] / "instances").glob("*.json"))
         self.assertEqual(len(paths), 112)
         for path in paths:
-            p = Problem(json.loads(path.read_text()))
-            result = optimize(p, max_evaluations=100)
+            data = json.loads(path.read_text())
+            self.assertEqual(Problem(data).n_pairs, 25)
+            self.assertEqual(Problem(data).preflight(), [])
+            # One pair cannot carry the total demand of any Solomon instance.
+            result = optimize(Problem(data, 1), max_evaluations=100)
             self.assertEqual(result["status"], "infeasible_precheck")
             self.assertEqual(result["n_evaluations"], 0)
             self.assertEqual(result["pareto_front"], [])
+
+    def test_instances_keep_solomon_data(self):
+        root = Path(__file__).resolve().parents[1]
+        for path in (root / "instances").glob("*.json"):
+            data = json.loads(path.read_text())
+            fleet, capacity, rows = read_solomon(root / "data" / "solomon" / (data["name"].lower() + ".txt"))
+            self.assertEqual((data["fleet_size"], data["truck_capacity"], data["horizon"]), (fleet, capacity, rows[0][5]))
+            self.assertEqual((data["depot"]["x"], data["depot"]["y"]), (rows[0][1], rows[0][2]))
+            for c in data["customers"]:
+                self.assertEqual((c["x"], c["y"], c["demand"], c["ready_time"], c["due_time"], c["service_time"]),
+                                 tuple(rows[c["id"]][1:]))
+
+    def test_variants_differ_only_in_variant(self):
+        for path in (Path(__file__).resolve().parents[1] / "instances").glob("*_A.json"):
+            a = json.loads(path.read_text())
+            b = json.loads(path.with_name(path.name.replace("_A.json", "_B.json")).read_text())
+            self.assertEqual((a.pop("variant"), b.pop("variant")), ("A_natural", "B_forced"))
+            self.assertEqual(a, b)
+            self.assertEqual(len(a["forced_drone_only"]), 15)
+            self.assertLessEqual(set(a["forced_drone_only"]), set(a["drone_eligible_set"]))
 
     def test_constraint_selection_and_degenerate_normalization(self):
         def ind(f, cv=0):

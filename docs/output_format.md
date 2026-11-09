@@ -8,7 +8,7 @@ Mỗi thuật toán phải xuất một file JSON chứa xấp xỉ mặt trận
 {
   "instance": "R101_A",                // Tên instance + biến thể
   "algorithm": "NSGA-II",             // Tên thuật toán
-  "n_pairs": 5,                       // Số cặp xe tải-drone sử dụng
+  "n_pairs": 25,                      // Số cặp xe tải-drone sử dụng
   "eps_L": 50.0,                      // Giới hạn tardiness sử dụng
   "runtime_seconds": 123.4,           // Thời gian chạy thực tế (wall-clock)
   "n_evaluations": 500000,            // Tổng số lượt đánh giá lời giải

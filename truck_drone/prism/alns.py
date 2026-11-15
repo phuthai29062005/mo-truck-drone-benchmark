@@ -62,7 +62,43 @@ def route_load(problem, route):
         load += problem.customers[i]["demand"]
     return load
 
-def tw_insert(problem, routes, removed, weight):
+
+
+def unreachable_count(problem, route):
+    """How many forced (drone-only) customers of the route the drone cannot reach.
+
+    Mirrors the greedy decoder: a forced customer is launched from the stop
+    before it if that stop is a truck stop (non-forced customer or the depot),
+    else from a flexible site (the truck is at a site after a sortie, and may
+    first drive to a site near the customer); it lands at the next customer if
+    that is a truck stop, else at a site. Energy is checked at its worst case.
+    """
+    if not problem.forced:
+        return 0
+    memo = problem.__dict__.setdefault("_reach_memo", {})
+    usable = problem.p["battery_max"] - problem.p["battery_min"]
+    count = 0
+    for p, i in enumerate(route):
+        if i not in problem.forced:
+            continue
+        before = route[p - 1] if p > 0 else 0
+        after = route[p + 1] if p + 1 < len(route) else None
+        key = (before if before not in problem.forced else None, i,
+               after if after is not None and after not in problem.forced else None)
+        if key not in memo:
+            near = sorted(problem.flex, key=lambda f: problem.dist[i, f])[:3]
+            launches = ([key[0]] if key[0] is not None else []) + near
+            targets = ([key[2]] if key[2] is not None else []) + near
+            memo[key] = any(problem.flight(a, i, b, 1e9)[0] <= usable
+                            for a in launches for b in targets)
+        if not memo[key]:
+            count += 1
+    return count
+
+
+def tw_insert(problem, routes, removed, weight, reach_penalty=0.0):
+    """Greedy insertion: distance + weight x truck-only tardiness + 1000 x overload,
+    + reach_penalty per forced customer the insertion makes unreachable (0 = off)."""
     
     for i in removed:
         demand = problem.customers[i]["demand"]
@@ -72,10 +108,13 @@ def tw_insert(problem, routes, removed, weight):
         for r in range(len(routes)):
             over = max(0.0, route_load(problem, routes[r]) + demand - problem.capacity)
             before = route_tardiness(problem, routes[r])
+            lost = unreachable_count(problem, routes[r]) if reach_penalty else 0
             for p in range(len(routes[r]) + 1):
                 new_route = routes[r][:p] + [i] + routes[r][p:]
                 late = route_tardiness(problem, new_route) - before
                 cost = insert_cost(routes[r], p, i, problem.dist) + weight * late + 1000 * over
+                if reach_penalty and problem.forced:
+                    cost += reach_penalty * (unreachable_count(problem, new_route) - lost)
                 if best_cost is None or cost < best_cost:
                     best_route = r
                     best_position = p

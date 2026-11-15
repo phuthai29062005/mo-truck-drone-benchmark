@@ -18,16 +18,17 @@ class PrismHGS:
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
                  time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random", dp_polish=False,
-                 dp_gate=False, final_polish=0.0, sp_dp=False):
+                 dp_gate=False, final_polish=0.0, sp_dp=False,
+                 jump=False, reach_penalty=0.0):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
         self.crossover_rate = crossover_rate
         self.rng = random.Random(seed)
         if route_dp:
-            self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick, gate=dp_gate)
+            self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick, gate=dp_gate, jump=jump)
         else:
-            self.decoder = Decoder(problem)
+            self.decoder = Decoder(problem, jump)
         # Polish: the loop decodes greedily; Route DP re-plans archive entrants only.
         self.polisher = FrontDecoder(problem, self.rng, pick="energy") if dp_polish else None
         self.archive = ParetoArchive()
@@ -38,6 +39,7 @@ class PrismHGS:
         self.alns_min = alns_min
         self.alns_max = alns_max
         self.alns_weight = alns_weight
+        self.reach_penalty = reach_penalty
         self.destroy = OperatorSelector(2)
         
         self.gap_rate = gap_rate
@@ -95,7 +97,7 @@ class PrismHGS:
 
     def run(self):
         started = time.perf_counter()
-        population = Population(self.decoder, self.pop_size, self.rng)
+        population = Population(self.decoder, self.pop_size, self.rng, self.reach_penalty)
         for member in population.members:
             self.archive.add(member)
             self.pool.add(member)
@@ -190,7 +192,7 @@ class PrismHGS:
             removed = random_removal(routes, q, self.rng)
         else:
             removed = related_removal(self.problem, routes, q, self.rng)
-        tw_insert(self.problem, routes, removed, self.alns_weight)
+        tw_insert(self.problem, routes, removed, self.alns_weight, self.reach_penalty)
         
         return destroy
     

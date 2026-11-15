@@ -6,8 +6,9 @@ INSERT_WEIGHT = 10.0    # the same tardiness weight the ALNS repair uses
 
 
 class Population:
-    def __init__(self, decoder, size, rng):
+    def __init__(self, decoder, size, rng, reach_penalty=0.0):
         self.decoder = decoder
+        self.reach_penalty = reach_penalty
         self.rng = rng
         self.members = []
         for index in range(size):
@@ -20,7 +21,7 @@ class Population:
         routes = []
         for k in range(problem.n_pairs):
             routes.append([])
-        tw_insert(problem, routes, tour, INSERT_WEIGHT)
+        tw_insert(problem, routes, tour, INSERT_WEIGHT, self.reach_penalty)
         return self.decoder.decode_routes(routes)
 
     def __len__(self):

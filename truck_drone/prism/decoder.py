@@ -4,8 +4,11 @@ from .individual import Individual
 
 
 class Decoder:
-    def __init__(self, problem):
+    def __init__(self, problem, jump=False):
         self.problem = problem
+        # jump=True: a forced customer out of reach from the truck's stop may be
+        # served after the truck first drives to a flexible site near it.
+        self.jump = jump
 
     def split(self, tour):
         blocks = []
@@ -53,21 +56,57 @@ class Decoder:
 
     def choose_target(self, source, i, following):
         # Where the drone lands after serving i. None means the truck visits i.
+        return self.choose_plan(source, i, following)[1]
+
+    def choose_plan(self, source, i, following):
+        """(jump, target): the truck first drives to `jump` (None = launch here);
+        target is where the drone lands, None means the truck visits i."""
         if i not in self.problem.eligible:
-            return None
+            return None, None
         if following is not None:
             if self.can_fly(source, i, following):
-                return following
+                return None, following
         if i not in self.problem.forced:
-            return None
+            return None, None
+
+        if not self.jump:
+            # Original rule: nearest site by detour, else the following customer.
+            site = self.nearest_flex(source, i)
+            if self.can_fly(source, i, site):
+                return None, site
+            if following is not None:
+                return None, following
+            return None, site
 
         # A forced customer must fly, so look for any place to land.
-        site = self.nearest_flex(source, i)
-        if self.can_fly(source, i, site):
-            return site
+        for site in self.sites_by_detour(source, i):
+            if self.can_fly(source, i, site):
+                return None, site
+        # Out of reach from here: drive to a site near i first (F jump), launch there.
+        for jump in self.sites_by_distance(i):
+            if jump == source:
+                continue
+            if following is not None and self.can_fly(jump, i, following):
+                return jump, following
+            for site in self.sites_by_detour(jump, i):
+                if self.can_fly(jump, i, site):
+                    return jump, site
+        # Nothing reaches i: keep the old choice, the simulator will penalise it.
         if following is not None:
-            return following
-        return site
+            return None, following
+        return None, self.nearest_flex(source, i)
+
+    def sites_by_detour(self, source, i):
+        d = self.problem.dist
+        return sorted(self.problem.flex, key=lambda f: d[source, f] + d[i, f])
+
+    def sites_by_distance(self, i):
+        if not hasattr(self, "_near"):
+            self._near = {}
+        if i not in self._near:
+            d = self.problem.dist
+            self._near[i] = sorted(self.problem.flex, key=lambda f: d[i, f])[:3]
+        return self._near[i]
 
     def build_route(self, pair_id, block):
         nodes = [0]
@@ -78,7 +117,11 @@ class Decoder:
             i = block[position]
             source = nodes[-1]
             following = self.next_stop(block, position)
-            target = self.choose_target(source, i, following)
+            jump, target = self.choose_plan(source, i, following)
+            if jump is not None:
+                segments.append({"type": "truck", "from": source, "to": jump})
+                nodes.append(jump)
+                source = jump
 
             if target is None:
                 target = i
@@ -135,8 +178,8 @@ class FrontDecoder(Decoder):
     """
 
     def __init__(self, problem, rng, pick="random", n_sites=3, cap=16, outer_cap=64,
-                 gate=False, long_route=15):
-        super().__init__(problem)
+                 gate=False, long_route=15, jump=False):
+        super().__init__(problem, jump)
         from .route_dp import OuterSplit, RouteDP
         self.dp = RouteDP(problem, n_sites=n_sites, cap=cap)
         # Long routes get a cheaper DP (fewer sites, fewer labels).

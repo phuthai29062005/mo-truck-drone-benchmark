@@ -18,7 +18,7 @@ class PrismHGS:
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
                  time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random", dp_polish=False,
-                 dp_gate=False):
+                 dp_gate=False, final_polish=0.0):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
@@ -50,9 +50,14 @@ class PrismHGS:
         self.time_limit = time_limit
         self.max_evaluations = max_evaluations
         self.history = []    # (seconds, steps, archive objectives) snapshots
+        # Share of the time budget kept for a final, stronger Route DP pass on the archive.
+        self.final_polish = final_polish
 
     def out_of_budget(self, steps, started):
-        if self.time_limit is not None and time.perf_counter() - started >= self.time_limit:
+        limit = self.time_limit
+        if limit is not None and self.final_polish > 0:
+            limit = limit * (1 - self.final_polish)
+        if limit is not None and time.perf_counter() - started >= limit:
             return True
         if self.max_evaluations is not None and steps >= self.max_evaluations:
             return True
@@ -96,6 +101,7 @@ class PrismHGS:
             for child in range(self.pop_size):
                 if self.out_of_budget(steps, started):
                     self.steps = steps
+                    self.finish(started)
                     self.snapshot(steps, started)
                     return self.archive
                 if time.perf_counter() - started >= next_snapshot:
@@ -113,8 +119,21 @@ class PrismHGS:
                     self.sp_step()
 
         self.steps = steps
+        self.finish(started)
         self.snapshot(steps, started)
         return self.archive
+
+    def finish(self, started):
+        """Final pass: re-plan every archive member with a stronger Route DP, within the budget."""
+        if self.final_polish <= 0:
+            return
+        polisher = FrontDecoder(self.problem, self.rng, pick="energy", n_sites=5, cap=32)
+        for member in sorted(self.archive.members, key=lambda m: m.objectives):
+            if self.time_limit is not None and time.perf_counter() - started >= self.time_limit:
+                break
+            best = polisher.decode_routes(member.routes)
+            for candidate in [best] + polisher.extras(self.archive):
+                self.archive.add(candidate)
 
     def step(self, population):
         parent, loser = population.tournament()

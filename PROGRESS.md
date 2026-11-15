@@ -18,8 +18,12 @@ _(sẽ viết lúc cuối phiên)_
 - [x] `config/experiment.json`: cấu hình chuẩn của thí nghiệm chính.
 - [x] 22:52 khởi chạy baseline v1 (NSGA-II, NSGA-III, MOEA/D; 24 instance × 5 seed × 60 s; 6 worker), log `logs/baselines_v1.log`, kết quả `results/v1/`.
 
+- [x] 19 unit test mới (`tests/test_core.py`): mỗi khách đúng 1 lần, tải, pin, ε_L, khách forced, đồng bộ rendezvous, sạc khi dừng, makespan/energy tính tay, dominance, archive, HV (tính tay + Monte Carlo), IGD+, ε, spacing, validator độc lập trên front thật. 7 test Route DP (`tests/test_route_dp.py`). Tổng 41 test pass.
+- [x] Route DP + Outer Split (`truck_drone/prism/route_dp.py`), `FrontDecoder` (`decoder.py`). Khớp simulator 0 sai lệch trên 1093 phương án (4 instance); luôn phủ phương án tham lam; tốt hơn hẳn ở 136/172 route.
+- [x] `scripts/summarize.py` (bảng, Wilcoxon, hình), `scripts/quick_compare.py` (so nhanh khi phát triển).
+
 ### Đang làm
-- Đánh giá mô hình (mục dưới), unit test.
+- Chọn cách dùng Route DP trong PRISM-HGS (thí nghiệm phát triển `results/dev/`, 6 instance × seed 1 × 30 s, không thuộc bộ so sánh chính).
 
 ### Việc tiếp theo
 1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
@@ -91,4 +95,11 @@ Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi
 
 ## Nhật ký vòng cải tiến
 
-_(chưa bắt đầu)_
+Thí nghiệm phát triển: R101_A, R101_B, C101_B, RC201_B, C201_B, R201_A; seed 1; 30 s; HV so nhanh bằng `scripts/quick_compare.py` (chuẩn hóa theo hợp các cấu hình so trong cùng lệnh, nên chỉ so được trong cùng một lệnh). 1 seed nên chỉ để loại phương án, không để kết luận.
+
+### Vòng 0 — Route DP ở đâu?
+- **Giả thuyết:** `build_route` chỉ cho 1 phương án mỗi route nên front của PRISM-HGS chỉ có 1 điểm trên C101/R101; Route DP cho cả front.
+- **DP trong vòng lặp (mọi lần giải mã):** HV R101_A 0.08→1.02, R101_B 0.15→1.07, C101_B 0.26→1.05 (front 8–12 điểm thay vì 1). Nhưng chậm 3–17 lần; C201_B, RC201_B không tìm ra lời giải khả thi trong 30 s (bản gốc tìm ra lúc ~25 s); R201_A chỉ 789 bước.
+- **DP polish (chỉ lời giải vào archive):** kém nhất (HV trung bình 0.27 so với 0.61 bản gốc), vì lời giải vào archive rất thường xuyên nên vẫn tốn thời gian mà không giúp quần thể.
+- **Sửa `tw_insert` cho khách forced (truck bỏ qua, phạt 1000 nếu drone không bay được):** tệ hơn hẳn, 0/10 cá thể ban đầu khả thi trên cả 5 instance B, độ trễ ban đầu tăng 5–20 lần. Đã hoàn tác.
+- Đang thử: DP có cổng (chỉ chạy khi giải mã tham lam đã khả thi) và DP rẻ hơn cho route > 15 khách.

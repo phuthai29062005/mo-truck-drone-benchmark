@@ -17,16 +17,19 @@ class PrismHGS:
     def __init__(self, problem, seed, generations=3000, pop_size=100, crossover_rate=0.3,
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
-                 time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random"):
+                 time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random", dp_polish=False,
+                 dp_gate=False):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
         self.crossover_rate = crossover_rate
         self.rng = random.Random(seed)
         if route_dp:
-            self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick)
+            self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick, gate=dp_gate)
         else:
             self.decoder = Decoder(problem)
+        # Polish: the loop decodes greedily; Route DP re-plans archive entrants only.
+        self.polisher = FrontDecoder(problem, self.rng, pick="energy") if dp_polish else None
         self.archive = ParetoArchive()
         self.selector = OperatorSelector(3)
         self.ids = list(problem.ids)
@@ -64,7 +67,17 @@ class PrismHGS:
             for sibling in self.decoder.extras(self.archive):
                 if self.archive.add(sibling):
                     accepted = True
+        if accepted and self.polisher is not None:
+            self.polish(individual)
         return accepted
+
+    def polish(self, individual):
+        """Re-plan the routes of an archive entrant with Route DP; offer the whole front."""
+        best = self.polisher.decode_routes(individual.routes)
+        candidates = [best] + self.polisher.extras(self.archive)
+        for candidate in candidates:
+            if self.archive.add(candidate):
+                self.pool.add(candidate)
 
     def snapshot(self, steps, started):
         points = sorted(m.objectives for m in self.archive.members)

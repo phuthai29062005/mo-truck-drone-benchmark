@@ -134,19 +134,31 @@ class FrontDecoder(Decoder):
     those solutions to the archive without re-running the DP.
     """
 
-    def __init__(self, problem, rng, pick="random", n_sites=3, cap=16, outer_cap=64):
+    def __init__(self, problem, rng, pick="random", n_sites=3, cap=16, outer_cap=64,
+                 gate=False, long_route=15):
         super().__init__(problem)
         from .route_dp import OuterSplit, RouteDP
         self.dp = RouteDP(problem, n_sites=n_sites, cap=cap)
+        # Long routes get a cheaper DP (fewer sites, fewer labels).
+        self.dp_long = RouteDP(problem, n_sites=max(1, n_sites - 1), cap=max(4, cap // 2))
+        self.long_route = long_route
+        # gate=True: decode greedily first and run the DP only if that is feasible.
+        self.gate = gate
         self.outer = OuterSplit(problem.eps_L, cap=outer_cap)
         self.rng = rng
         self.pick = pick
         self.last_front = []
 
     def evaluate(self, tour, blocks):
+        if self.gate:
+            greedy = super().evaluate(tour, blocks)
+            if not greedy.is_feasible():
+                self.last_front = []
+                return greedy
         fronts = []
         for block in blocks:
-            front = self.dp.front(block)
+            dp = self.dp_long if len(block) > self.long_route else self.dp
+            front = dp.front(block)
             if not front:
                 # No battery-feasible plan within eps_L: fall back to the greedy plan
                 # so the solution is still evaluated (and penalised) by the simulator.

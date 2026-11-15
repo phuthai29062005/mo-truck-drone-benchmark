@@ -133,7 +133,24 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 ### Vòng 3 — bỏ lai SREX?
 - Giả thuyết: với ngân sách thời gian, SREX tốn bước mà ít tạo con tốt (khớp ghi nhận cũ: lai OX/SREX không giúp ở lớp bài toán này).
 - Xác nhận với seed 1–6 (cùng 10 instance): HV 0.852 (bỏ lai) so với 0.859 (đầy đủ); Wilcoxon theo instance 0 thắng / 10 hòa / 0 thua; Wilcoxon theo cặp trên trung bình từng instance p = 0.92. Lợi thế ở seed 1–3 là nhiễu. **Không đổi, giữ v3.**
-- **Dừng vòng cải tiến** (đã 4 vòng 0–3, và v3 vượt baseline rõ ràng trên bộ chính).
+- **Dừng vòng cải tiến** (đã 4 vòng 0–3, và v3 vượt baseline rõ ràng trên bộ chính). Mở lại ở vòng 4 vì phát hiện điểm yếu ở đầu makespan (05:05).
+
+### Vòng 4 — đầu makespan nhỏ của front (05:05–)
+- **Phát hiện:** khi soát bảng T_min, mọi lần chạy PRISM-HGS có makespan nhỏ nhất cao hơn baseline ở R205_A/B (≥ 784 so với 759 phút) và ở 32/112 instance của thí nghiệm rộng (R109–R112, R2, RC2; R211_A 682 so với 521, RC208_A 624 so với 484).
+- **Nguyên nhân:** lời giải của PRISM-HGS chỉ dùng 3–4 truck (ít quãng đường nên ít năng lượng), baseline dùng cả 25. Biểu diễn bỏ route rỗng và `tw_insert` tối thiểu quãng đường, nên không toán tử nào mở thêm truck. Makespan = route dài nhất, nên không giảm được.
+- **Sửa (`spread_step`, `minmax_insert`):** một phần nhỏ số bước bắt đầu từ lời giải makespan nhỏ nhất của archive, thêm một route rỗng nếu còn truck, bỏ q ∈ [5, 15] khách khỏi route dài nhất (giờ về depot khi chỉ có truck) và chèn lại với chi phí như `tw_insert` cộng 100 × (phần giờ về depot của route vượt quá route dài nhất còn lại). Con chỉ vào archive, như bước Gap. Mặc định tắt (`spread_rate = 0`), nên v3 không đổi.
+- **Thử nhanh (1 seed, 20 s):** R211_A T_min 729 → 627, R205_A 792 → 758. Lần thử đầu không có tác dụng vì chưa thêm route rỗng.
+- **Dev:** 10 instance ngoài bộ chính (R211_A, RC208_A, R112_A, R206_B, RC206_A, R109_A, C103_A, RC103_A, C102_B, R202_B), seed 1–6, 30 s (`results/dev5/`). Lưu ý: các instance này nằm trong thí nghiệm rộng 112.
+
+| Cấu hình | HV trung bình | thắng / thua có ý nghĩa (rank-sum từng instance) | signed-rank trên trung bình instance |
+|---|---|---|---|
+| v3 | 0.758 | – | – |
+| spread 0.10 | 0.873 | 4 / 0 (C102_B 0.81 → 0.57, C103_A 0.76 → 0.67, không có ý nghĩa) | p = 0.105 |
+| **spread 0.05** | **0.842** | **4 / 0** (R206_B, R211_A, RC206_A, RC208_A) | **p = 0.049** |
+
+  Ở các instance C, makespan nhỏ nhất bị cửa sổ thời gian cố định (C102_B 1067, C103_A 1014 ở mọi cấu hình), nên bước spread chỉ ăn ngân sách (ít hơn ~20% lần giải mã ở mức 0.10).
+- **Chọn ứng viên v4 = v3 + spread 0.05** (`config/experiment_v4.json`): thay đổi nhỏ hơn, không làm hai instance C kém đi. Chạy xác nhận từ 05:27: bộ chính 24 × seed 1–10 × 60 s (`results/v4/`, `logs/prism_v4.log`), sau đó 112 × seed 1–5 × 30 s (`results/all112_v4/`, `logs/prism_all112_v4.log`). Baseline dùng lại (không chạy lại).
+- Lưu ý công bằng: v4 chạy riêng (6 worker, chỉ PRISM-HGS), giống cách v3 và baseline chạy; 41+3 unit test chạy một lần (~9 s) lúc v4 mới bắt đầu, chỉ có thể làm v4 chậm hơn chứ không nhanh hơn.
 
 ## Thay đổi mô hình
 

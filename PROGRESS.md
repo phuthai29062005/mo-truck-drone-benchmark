@@ -5,7 +5,12 @@
 
 ## Báo cáo ngắn
 
-_(sẽ viết lúc cuối phiên)_
+_(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
+
+- **Kết quả chính (v1, đã kiểm chứng):** 24 instance (C101, C105, C201, C205, R101, R105, R201, R205, RC101, RC105, RC201, RC205; biến thể A và B) × 5 seed × 60 s mỗi lần chạy, cùng máy, 6 worker. PRISM-HGS v1 có HV cao nhất trên cả 24/24 instance. Wilcoxon rank-sum (α = 0.05) cho 23 thắng, 1 hòa, 0 thua với cả NSGA-II, NSGA-III và MOEA/D; trận hòa là C201_B (PRISM-HGS chỉ khả thi 2/5 seed, baseline 0–1/5). HV trung bình 1.073 so với 0.313 / 0.317 / 0.246. Tỉ lệ có lời giải khả thi 117/120 so với 107 / 104 / 97. Mỗi front trung bình 11.7 điểm so với 2.0–2.4.
+- **Kiểm chứng:** validator độc lập replay lại mọi lời giải (1371 của PRISM-HGS, 692 của baseline), 0 lỗi. 41 unit test pass.
+- **Lưu ý:** PRISM-HGS làm ít lần đánh giá hơn nhiều (20k so với 113–135k) vì mỗi bước đắt hơn; ngân sách bằng nhau là thời gian. Cấu hình v1 được chọn trên 6 instance nằm trong bộ chính (seed 1–3, 30 s), xem vòng 0.
+- Chi tiết: `results/summary.md`.
 
 ## Trạng thái
 

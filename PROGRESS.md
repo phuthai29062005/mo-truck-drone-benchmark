@@ -29,8 +29,12 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 
 ### Đang làm
 - Baseline v1 sắp xong (`logs/baselines_v1.log`). Sau đó chạy PRISM-HGS v1 (`config/experiment.json`, DP có cổng).
-- PRISM-HGS v2 trên bộ chính (`results/v2/`, `logs/prism_v2.log`), tự chạy sau v1.
+- Thí nghiệm rộng 112 instance × 5 seed × 30 s: baseline đang chạy (`results/all112/`, `logs/baselines_all112.log`, 1680 job, ~2h20, bắt đầu 00:35). PRISM-HGS bản cuối chạy sau.
 - Vòng 2 (`results/dev4/`): chọn cá thể theo năng lượng, cột Route DP trong ε-SP, quần thể 50; trên C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B.
+
+### Kết quả bộ chính
+- v1 (`results/v1/`): 23 thắng / 1 hòa / 0 thua với mỗi baseline. Validator: 0 lỗi.
+- v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi. `results/summary.md` hiện là bản v2.
 
 ### Việc tiếp theo
 1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.

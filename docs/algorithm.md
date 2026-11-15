@@ -21,9 +21,16 @@ giải mã quyết định chúng cho từng route.
 ### 2.1 Giải mã tham lam (`Decoder.build_route`)
 Đi lần lượt các khách của route. Khách drone-eligible được bay nếu drone đến được
 khách kế tiếp làm điểm đón (D-C) với năng lượng ở trường hợp xấu nhất (phóng rất muộn,
-lơ lửng tối đa) nằm trong phần pin dùng được; khách forced (biến thể B) bay về điểm
-linh hoạt gần nhất nếu không đón ở khách kế được. Sau đó simulator tính thời gian sạc
-tối thiểu.
+lơ lửng tối đa) nằm trong phần pin dùng được. Khách forced (biến thể B) phải bay:
+
+```
+for f in điểm linh hoạt theo dist(v, f) + dist(j, f) tăng dần:
+    if bay được v → j → f (trường hợp xấu nhất): hạ ở f
+nếu không có: F jump — truck chạy tới một trong 3 điểm linh hoạt gần j nhất (s),
+    rồi drone bay s → j → khách kế (nếu là điểm dừng của truck) hoặc → một điểm linh hoạt
+nếu vẫn không có: giữ lựa chọn cũ, simulator sẽ phạt vi phạm pin
+```
+Sau đó simulator tính thời gian sạc tối thiểu.
 
 ### 2.2 Route DP (`route_dp.RouteDP`)
 Với một route cố định thứ tự `π[0..n-1]`:
@@ -68,7 +75,7 @@ Kết quả là front các lời giải đầy đủ của **cùng một tập r
 x ← giải mã tham lam(routes)
 if x không khả thi: return x                   # giai đoạn tìm khả thi vẫn nhanh
 F ← Outer Split(Route DP(r) cho mỗi route r)
-cá thể trả về ← một phần tử ngẫu nhiên của F
+cá thể trả về ← phần tử ít năng lượng nhất của F
 mọi phần tử khác của F không bị archive trội → đưa vào archive
 ```
 
@@ -92,7 +99,11 @@ return archive
 ```
 
 - **tw_insert**: chèn tham lam với chi phí = tăng quãng đường + 10 × tăng trễ (mô phỏng
-  chỉ truck) + 1000 × quá tải.
+  chỉ truck) + 1000 × quá tải + 10⁵ × (số khách forced của route mà drone không còn tới
+  được sau khi chèn). "Tới được" kiểm tra đúng quy tắc của bộ giải mã: phóng từ điểm
+  dừng ngay trước nếu đó là điểm truck ghé (không phải khách forced), nếu không thì từ
+  một trong 3 điểm linh hoạt gần khách; hạ ở điểm dừng ngay sau nếu truck ghé, hoặc ở
+  một trong 3 điểm linh hoạt gần khách; năng lượng ở trường hợp xấu nhất.
 - **Thay thế**: con thay cá thể thua trong tournament nếu tốt hơn (vi phạm thấp hơn; khi
   cả hai khả thi thì phải trội).
 - **ε-SP master** (`master.RoutePool`): pool = mọi route của các lời giải vào archive. Chọn
@@ -101,6 +112,22 @@ return archive
   `T_r ≤ τ` (scipy `milp` / HiGHS, giới hạn 2 s). Lời giải chỉ vào archive, không vào
   quần thể (đưa vào quần thể làm kém đi, xem `PROGRESS.md`).
 
-## 4. Danh sách thay đổi mô hình và tham số
+## 4. Tham số của phiên bản cuối
+
+| Tham số | Giá trị |
+|---|---|
+| Kích thước quần thể | 100 |
+| Tỉ lệ bước ALNS / Gap / HGS | 0.2 / 0.1 / 0.7 |
+| Xác suất lai SREX trong bước HGS | 0.3 |
+| q (số khách bị phá) | 5–15 |
+| Trọng số trễ trong tw_insert | 10 |
+| Phạt khách forced không tới được | 10⁵ |
+| ε-SP | mỗi 1000 bước, giới hạn 2 s |
+| Route DP | k_F = 3, S = 16; route > 15 khách: k_F = 2, S = 8; Outer Split giữ ≤ 64 tổ hợp |
+| Cổng DP | chỉ khi giải mã tham lam khả thi |
+| Cá thể từ front DP | ít năng lượng nhất |
+| Ngân sách | thời gian (60 s ở thí nghiệm chính) |
+
+## 5. Danh sách thay đổi mô hình và tham số
 
 Xem `PROGRESS.md`, mục "Thay đổi mô hình" và "Thay đổi tham số / cấu hình".

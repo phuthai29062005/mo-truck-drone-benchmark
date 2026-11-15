@@ -47,7 +47,9 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 - C101_A, R201_A, RC101_A; PRISM-HGS và NSGA-II; 3 seed; 30 s. HV của PRISM-HGS cao hơn NSGA-II ở cả 9 tổ hợp (ví dụ R201_A: 0.86 / 0.95 / 1.05 so với 0.09 / 0.15 / 0.16 với ε_L = 25 / 50 / 100). Với 3 seed, Wilcoxon rank-sum không thể đạt p < 0.05 (p nhỏ nhất = 0.1), nên không có kết luận thống kê.
 
 ### Seed 6–10 cho bộ chính
-- Đang chạy (`results/main_extra/`, `logs/main_extra.log`, 480 job, 6 worker, 4 thuật toán xen kẽ, ~80 phút từ 03:47).
+- Xong 05:02 (`results/main_extra/`, 480 job, 0 lỗi; validator 0 lỗi). Bảng 10 seed: `results/main10/` (symlink tới `v3`/`v1` + `main_extra`), `results/summary.md`; bản 5 seed giữ ở `results/summary_main5.md`.
+- 10 seed: **24/0/0** với mỗi baseline; HV 1.115 so với 0.376 / 0.376 / 0.308; khả thi 239/240 (RC201_B seed 10 không khả thi) so với 209 / 207 / 193.
+- Phát hiện khi soát số liệu: PRISM-HGS không tới được đầu makespan nhỏ ở R205_A/B (≥ 784 so với 759 phút) và ở 32/112 instance của thí nghiệm rộng (R109–R112, R2, RC2; ví dụ R211_A 682 so với 521). HV vẫn thắng nhờ phần ít năng lượng.
 
 ### Dọn code (nhánh `prism-clean`, worktree ở scratchpad; merge sau khi v3 chạy xong vì runner nạp lại code cho mỗi job)
 - Mặc định của `PrismHGS` = cấu hình cuối (v3). Bỏ các tuỳ chọn đã đo và loại: polish lời giải vào archive, cổng "battery", polish cuối, cột Route DP trong ε-SP (code của chúng còn trong lịch sử git, commit `b178d5b` trở về trước).

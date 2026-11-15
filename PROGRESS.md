@@ -86,6 +86,19 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 
 **Khác biệt so với mô tả trong yêu cầu đêm nay:** yêu cầu viết "Type A = truck detour factor, Type B = một số cạnh truck bị xoá". Trong repo: A = Solomon nguyên vẹn (detour 1.0, người dùng chốt), B = 15 khách bị cắt toàn bộ cạnh truck (xoá cạnh theo nút). Tôi giữ định nghĩa của repo vì người dùng đã chốt nó ngày 09/11; ghi lại ở đây để người dùng xem lại.
 
+### Vòng 2 — trên C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B (ngoài bộ chính), 30 s (`results/dev4/`)
+
+| Cấu hình (so với v2) | HV trung bình seed 1–2 | seed 1–4 |
+|---|---|---|
+| v2 | 0.833 | 0.831 |
+| **cá thể = lời giải ít năng lượng nhất của front Route DP** (thay vì ngẫu nhiên) | 0.889 | **0.886** |
+| quần thể 50 | 0.870 | 0.844 |
+| năng lượng + quần thể 50 | – | 0.857 |
+| cột Route DP trong ε-SP | 0.758 | – (bỏ) |
+
+- **Chọn v3 = v2 + chọn theo năng lượng** (`config/experiment_v3.json`). Thắng ở C103_A, C204_A, R204_A, RC103_A, RC204_A; thua nhẹ ở C102_B, R102_B, R103_A.
+- v3 chạy bộ chính với 2 worker vì thí nghiệm rộng đang dùng 6 worker; tổng tải 8 tiến trình như lúc chạy baseline của bộ chính.
+
 ## Thay đổi mô hình
 
 Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi có lý do rõ ràng, và mọi tham số đều đã có nguồn. Vì vậy baseline và thuật toán đề xuất chạy trên đúng một mô hình.

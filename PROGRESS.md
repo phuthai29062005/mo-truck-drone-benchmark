@@ -57,7 +57,7 @@
 ### Kết quả bộ chính
 - v1 (`results/v1/`): 23 thắng / 1 hòa / 0 thua với mỗi baseline. Validator: 0 lỗi.
 - v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi.
-- **v3 = bản cuối** (`results/v3/`, `results/v3cmp/`, tag `best-v3`): 24/0/0 với mỗi baseline; khả thi 120/120; HV trung bình 1.120 so với 0.314 / 0.317 / 0.248. v3 so với v2: 1 thắng (C105_B), 22 hòa, 1 thua (RC101_A); so với v1: 3 thắng, 19 hòa, 2 thua (R101_B, RC101_A). HV chỉ giữa các phiên bản PRISM: v1 0.864, v2 0.896, v3 0.914. Nghĩa là cải tiến của vòng 2 trên bộ chính nhỏ, gần như trong nhiễu. Validator: 0 lỗi (1448 lời giải). `results/summary.md` = bản v3.
+- **v3** (`results/v3/`, `results/v3cmp/`, tag `best-v3`): 24/0/0 với mỗi baseline; khả thi 120/120; HV trung bình 1.120 so với 0.314 / 0.317 / 0.248. v3 so với v2: 1 thắng (C105_B), 22 hòa, 1 thua (RC101_A); so với v1: 3 thắng, 19 hòa, 2 thua (R101_B, RC101_A). HV chỉ giữa các phiên bản PRISM: v1 0.864, v2 0.896, v3 0.914. Nghĩa là cải tiến của vòng 2 trên bộ chính nhỏ, gần như trong nhiễu. Validator: 0 lỗi (1448 lời giải). Bảng 5 seed của v3: `results/summary_main5.md`.
 
 ### Thí nghiệm rộng (`results/all112/`, `results/summary_all112.md`)
 - 112 instance × 5 seed × 30 s, 6 worker; baseline chạy 00:35–02:50, PRISM-HGS bản cuối (mặc định = v3) 02:55–03:41.
@@ -69,11 +69,11 @@
 - C101_A, R201_A, RC101_A; PRISM-HGS và NSGA-II; 3 seed; 30 s. HV của PRISM-HGS cao hơn NSGA-II ở cả 9 tổ hợp (ví dụ R201_A: 0.86 / 0.95 / 1.05 so với 0.09 / 0.15 / 0.16 với ε_L = 25 / 50 / 100). Với 3 seed, Wilcoxon rank-sum không thể đạt p < 0.05 (p nhỏ nhất = 0.1), nên không có kết luận thống kê.
 
 ### Seed 6–10 cho bộ chính
-- Xong 05:02 (`results/main_extra/`, 480 job, 0 lỗi; validator 0 lỗi). Bảng 10 seed: `results/main10/` (symlink tới `v3`/`v1` + `main_extra`), `results/summary.md`; bản 5 seed giữ ở `results/summary_main5.md`.
+- Xong 05:02 (`results/main_extra/`, 480 job, 0 lỗi; validator 0 lỗi). Bảng 10 seed: `results/main10/` (symlink tới `v3`/`v1` + `main_extra`), `results/summary_v3_main10.md`; bản 5 seed giữ ở `results/summary_main5.md`.
 - 10 seed: **24/0/0** với mỗi baseline; HV 1.115 so với 0.376 / 0.376 / 0.308; khả thi 239/240 (RC201_B seed 10 không khả thi) so với 209 / 207 / 193.
 - Phát hiện khi soát số liệu: PRISM-HGS không tới được đầu makespan nhỏ ở R205_A/B (≥ 784 so với 759 phút) và ở 32/112 instance của thí nghiệm rộng (R109–R112, R2, RC2; ví dụ R211_A 682 so với 521). HV vẫn thắng nhờ phần ít năng lượng.
 
-### Dọn code (nhánh `prism-clean`, worktree ở scratchpad; merge sau khi v3 chạy xong vì runner nạp lại code cho mỗi job)
+### Dọn code (đã merge vào `prism-hgs`; runner nạp lại code cho mỗi job nên không sửa code khi đang chạy)
 - Mặc định của `PrismHGS` = cấu hình cuối (v3). Bỏ các tuỳ chọn đã đo và loại: polish lời giải vào archive, cổng "battery", polish cuối, cột Route DP trong ε-SP (code của chúng còn trong lịch sử git, commit `b178d5b` trở về trước).
 - Kiểm tra: cùng tuỳ chọn, cùng ngân sách 2500–4000 lần giải mã, archive trùng khớp hoàn toàn với code cũ trên R101_A, C101_B, RC201_B, R101_B; mặc định mới cho đúng kết quả của cấu hình v3. 41 test pass.
 
@@ -196,8 +196,8 @@ Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi
 
 - **Ngân sách công bằng = cùng thời gian chạy (60 s), cùng máy, cùng số worker (6).** PRISM-HGS có bước đắt (tw_insert, MILP) nên so cùng số lần đánh giá sẽ thiên vị nó; số lần đánh giá vẫn được ghi lại.
 - **Tập instance chính (24):** file thứ 1 và thứ 5 của mỗi họ (C101, C105, C201, C205, R101, R105, R201, R205, RC101, RC105, RC201, RC205), cả A và B. Quy tắc chọn cố định trước khi chạy, không chọn theo kết quả.
-- **Seed 1–5** cho mọi thuật toán.
-- Kết quả thô (`results/`) bị `.gitignore`; chỉ commit `results/summary.md` và hình.
+- **Seed 1–5** cho mọi thuật toán (bộ chính thêm seed 6–10 lúc 03:47–05:02, mọi thuật toán).
+- Kết quả thô (`results/`) bị `.gitignore`; chỉ commit các file `results/summary*.md` và hình.
 
 ## Nhật ký vòng cải tiến
 

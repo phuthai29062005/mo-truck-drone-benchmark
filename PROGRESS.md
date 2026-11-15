@@ -1,0 +1,94 @@
+# PROGRESS — phiên làm việc đêm 15→16/11/2026
+
+> Phiên mới: đọc file này trước, làm tiếp từ mục "Đang làm / Việc tiếp theo".
+> Không push lên remote. Baseline (`truck_drone/algorithms.py`, `encoding.py`) không được sửa.
+
+## Báo cáo ngắn
+
+_(sẽ viết lúc cuối phiên)_
+
+## Trạng thái
+
+### Đã xong
+- [x] Đọc repo: README, docs/*, model.py, encoding.py, algorithms.py, truck_drone/prism/*, scripts/*, tests/*.
+- [x] Test hiện có: `test_baselines.py` 15/15 pass; 6 script test dạng in ra (alns, build_route, can_fly, master, population, srex) chạy không lỗi.
+- [x] Đo tốc độ: NSGA-II ~0.4 ms/đánh giá, PRISM-HGS ~1.1 ms/bước (R101_A, C101_B).
+- [x] Thêm ngân sách `time_limit` / `max_evaluations` và lịch sử archive (mỗi 5 s) cho `PrismHGS`.
+- [x] `scripts/run_experiments.py`: runner resumable, mỗi (thuật toán, instance, seed) ghi 1 file JSON ngay khi xong.
+- [x] `config/experiment.json`: cấu hình chuẩn của thí nghiệm chính.
+- [x] 22:52 khởi chạy baseline v1 (NSGA-II, NSGA-III, MOEA/D; 24 instance × 5 seed × 60 s; 6 worker), log `logs/baselines_v1.log`, kết quả `results/v1/`.
+
+### Đang làm
+- Đánh giá mô hình (mục dưới), unit test.
+
+### Việc tiếp theo
+1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
+2. Route DP (decoder Pareto theo nhãn) thay `build_route` tham lam; kiểm tra khớp simulator.
+3. Chạy PRISM-HGS v1 cùng cấu hình; `scripts/summarize.py` → `results/summary.md` + hình.
+4. Vòng cải tiến, tag `best-vN`.
+5. `docs/algorithm.md`.
+
+### Lệnh để tiếp tục
+```bash
+# baseline (bỏ qua job đã có file kết quả)
+nohup env PYTHONPATH=. python scripts/run_experiments.py --algorithms NSGA-II NSGA-III MOEA/D --out results/v1 > logs/baselines_v1.log 2>&1 &
+# thuật toán đề xuất
+nohup env PYTHONPATH=. python scripts/run_experiments.py --algorithms PRISM-HGS --out results/v1 > logs/prism_v1.log 2>&1 &
+# test
+PYTHONPATH=. python -m unittest discover -s tests -p "test_*.py"
+```
+
+## Tóm tắt mô hình (đọc từ code, `truck_drone/model.py`)
+
+- **Dữ liệu:** 56 file Solomon 100 khách gốc (`data/solomon/`), mỗi file 2 biến thể → 112 instance trong `instances/`. Không có Homberger trong repo.
+- **Đội xe:** M = 25 cặp truck–drone (`fleet_size` của Solomon). Mỗi truck mang 1 drone, mỗi sortie phục vụ 1 khách, phóng ở điểm dừng h, thu hồi ở điểm dừng h+1 (depot, khách hoặc 1 trong 10 điểm linh hoạt).
+- **Thời gian:** truck 1 đơn vị/phút = 30 km/h (1 đơn vị = 0.5 km), khoảng cách Euclid (detour 1.0). Drone 1.8 đơn vị/phút = 15 m/s. Phóng 1 phút, thu hồi 1 phút. Thời gian phục vụ truck theo Solomon (90 phút họ C, 10 phút R/RC), drone 1.5 phút. Đến sớm thì chờ ready time.
+- **Đồng bộ:** segment hợp tác kéo dài max(Δ^T, Δ^D) + r; truck chờ drone (W^T) hoặc drone lơ lửng chờ truck (H^D).
+- **Năng lượng drone:** (P0 + α·d_j)·τ_out + P0·τ_back + P_hover·H; P0 = P_hover = 1/29 pin/phút, α = (1/18 − 1/29)/30 (DJI FlyCart 30: 29 phút không tải, 18 phút với 30 kg). Pin chuẩn hóa 1.0 = 3.97 kWh, B_min = 0.2.
+- **Sạc từng phần:** 1C (pin nhận 1/60 mỗi phút), cả khi xe chạy (drone trên xe) và khi xe dừng thêm thời gian sạc c; η_c = 0.81. Không sạc trong lúc phục vụ, chờ cửa sổ hay sortie. Simulator (`schedule=True`) tự tính thời gian sạc tối thiểu bằng chia đôi (vì hover tăng khi phóng muộn).
+- **Cửa sổ mềm:** trễ tính lúc bắt đầu phục vụ (định nghĩa Solomon), ràng buộc Σ trễ ≤ ε_L = 50 phút.
+- **Tải:** tải truck gồm cả hàng của drone, ≤ Q^T theo Solomon. Drone ≤ 30 kg.
+- **Mục tiêu:** f1 = makespan = max thời điểm về depot; f2 = E_truck + E_drone/η_c, E_truck = 0.89 kWh/km (0.10 L/km diesel × 8.9 kWh/L), đơn vị "số pin đầy".
+- **Biến thể A:** Solomon nguyên vẹn. **Biến thể B:** 15 khách drone-eligible chọn ngẫu nhiên (seed = tên instance) bị cắt mọi đường bộ, chỉ drone phục vụ được.
+- **Định dạng instance:** JSON (`docs/input_format.md`): depot, customers (id, x, y, demand, ready_time, due_time, service_time, service_drone, drone_eligible, forced_drone), flexible_sites, drone_params, truck_capacity, fleet_size, variant, horizon.
+
+## Đánh giá độ thực tế của mô hình
+
+Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (bảng nguồn trong `docs/problem_specification.md` §11). Kết luận đêm nay:
+
+| Khía cạnh | Đánh giá | Hành động |
+|---|---|---|
+| Năng lượng drone theo tải | Tuyến tính theo tải, hiệu chỉnh từ 2 điểm đo DJI. Không phụ thuộc tốc độ vì drone bay tốc độ cố định 15 m/s. Hợp lý. | Giữ |
+| Công suất bay bằng = lơ lửng | Theo Dorling 2017 và tầm bay DJI. Hợp lý ở tốc độ thấp. | Giữ |
+| Sạc từng phần 1C, η = 0.81 | Có nguồn (DJI, Stolaroff 2018). Không sạc trong lúc chờ cửa sổ → bảo thủ. | Giữ, ghi là giả định |
+| Đồng bộ rendezvous | Có thời gian phóng/thu hồi, chờ hai chiều. Hợp lý. | Giữ |
+| Drone không tốn năng lượng khi chờ ready time và khi phục vụ 1.5 phút | Ngầm giả định drone hạ cánh ở khách. FlyCart 30 có cả chế độ hạ cánh và thả bằng tời (lơ lửng). Chưa có nguồn quyết định chế độ nào. | Giữ, ghi là giả định cần kiểm chứng |
+| Cửa sổ mềm, trễ lúc bắt đầu phục vụ | Đúng định nghĩa Solomon. Tính lúc hoàn thành thì 5/9 file C1 vô nghiệm. | Giữ |
+| Tốc độ truck 30 km/h, Euclid | Bằng tốc độ ngầm của Solomon; detour 1.0 do người dùng chốt ngày 09/11. | Giữ |
+| Không ép giờ đóng cửa depot (horizon) | Solomon VRPTW có giờ đóng depot. Ở đây chỉ mô tả, không ràng buộc; makespan vẫn bị tối thiểu hóa nên ít ảnh hưởng. | Giữ, sẽ báo cáo số lời giải vượt horizon |
+| f2 cộng kWh diesel với kWh điện | Đã ghi trong spec. Là lựa chọn mô hình, không sai số liệu. | Giữ |
+| Thời gian phục vụ C = 90 phút | Số của Solomon, không phải số liệu cứu trợ. | Giữ |
+
+**Khác biệt so với mô tả trong yêu cầu đêm nay:** yêu cầu viết "Type A = truck detour factor, Type B = một số cạnh truck bị xoá". Trong repo: A = Solomon nguyên vẹn (detour 1.0, người dùng chốt), B = 15 khách bị cắt toàn bộ cạnh truck (xoá cạnh theo nút). Tôi giữ định nghĩa của repo vì người dùng đã chốt nó ngày 09/11; ghi lại ở đây để người dùng xem lại.
+
+## Thay đổi mô hình
+
+Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi có lý do rõ ràng, và mọi tham số đều đã có nguồn. Vì vậy baseline và thuật toán đề xuất chạy trên đúng một mô hình.
+
+## Thay đổi tham số / cấu hình
+
+| Chỗ | Trước | Sau | Lý do |
+|---|---|---|---|
+| `PrismHGS` | chỉ có số thế hệ, không có ngân sách thời gian | thêm `time_limit`, `max_evaluations` | so sánh công bằng cùng ngân sách |
+| Thí nghiệm | docs ghi 30 run × 600 s × 112 instance, M = 5 | đêm nay 5 seed × 60 s × 24 instance, M = 25 | 30×600 s×112×4 thuật toán ≈ 93 ngày CPU, không vừa 9 giờ; M = 5 đã lỗi thời từ khi dùng `fleet_size` |
+
+## Quyết định thiết kế
+
+- **Ngân sách công bằng = cùng thời gian chạy (60 s), cùng máy, cùng số worker (6).** PRISM-HGS có bước đắt (tw_insert, MILP) nên so cùng số lần đánh giá sẽ thiên vị nó; số lần đánh giá vẫn được ghi lại.
+- **Tập instance chính (24):** file thứ 1 và thứ 5 của mỗi họ (C101, C105, C201, C205, R101, R105, R201, R205, RC101, RC105, RC201, RC205), cả A và B. Quy tắc chọn cố định trước khi chạy, không chọn theo kết quả.
+- **Seed 1–5** cho mọi thuật toán.
+- Kết quả thô (`results/`) bị `.gitignore`; chỉ commit `results/summary.md` và hình.
+
+## Nhật ký vòng cải tiến
+
+_(chưa bắt đầu)_

@@ -1,6 +1,7 @@
 """PRISM-HGS main loop."""
 
 import random
+import time
 
 from .archive import ParetoArchive
 from .alns import random_removal, tw_insert, related_removal
@@ -15,7 +16,8 @@ RELATED = 1
 class PrismHGS:
     def __init__(self, problem, seed, generations=3000, pop_size=100, crossover_rate=0.3,
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
-                 gap_rate=0.1, sp_every=1000, sp_time=2.0):
+                 gap_rate=0.1, sp_every=1000, sp_time=2.0,
+                 time_limit=None, max_evaluations=None):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
@@ -38,15 +40,40 @@ class PrismHGS:
         self.sp_time = sp_time
         self.pool = RoutePool(problem, self.decoder)
 
+        # Budget: stop at whichever comes first (None = no limit).
+        self.time_limit = time_limit
+        self.max_evaluations = max_evaluations
+        self.history = []    # (seconds, steps, archive objectives) snapshots
+
+    def out_of_budget(self, steps, started):
+        if self.time_limit is not None and time.perf_counter() - started >= self.time_limit:
+            return True
+        if self.max_evaluations is not None and steps >= self.max_evaluations:
+            return True
+        return False
+
+    def snapshot(self, steps, started):
+        points = sorted(m.objectives for m in self.archive.members)
+        self.history.append((time.perf_counter() - started, steps, points))
+
     def run(self):
+        started = time.perf_counter()
         population = Population(self.decoder, self.pop_size, self.rng)
         for member in population.members:
             self.archive.add(member)
             self.pool.add(member)
 
-        steps = 0
+        steps = self.pop_size
+        next_snapshot = 0.0
         for generation in range(self.generations):
             for child in range(self.pop_size):
+                if self.out_of_budget(steps, started):
+                    self.steps = steps
+                    self.snapshot(steps, started)
+                    return self.archive
+                if time.perf_counter() - started >= next_snapshot:
+                    self.snapshot(steps, started)
+                    next_snapshot += 5.0
                 r = self.rng.random()
                 if r < self.alns_rate:
                     self.alns_step(population)
@@ -58,6 +85,8 @@ class PrismHGS:
                 if self.sp_every > 0 and steps % self.sp_every == 0:
                     self.sp_step()
 
+        self.steps = steps
+        self.snapshot(steps, started)
         return self.archive
 
     def step(self, population):

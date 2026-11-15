@@ -5,7 +5,8 @@ Master, inside Hybrid Genetic Search. Thuật toán đề xuất cho bài toán 
 đa mục tiêu (makespan, năng lượng) với điểm hẹn linh hoạt, sạc từng phần và cửa sổ
 thời gian mềm (`docs/problem_specification.md`).
 
-Mục này mô tả phiên bản dùng trong thí nghiệm chính. Các tham số mặc định và cấu hình
+Mục này mô tả phiên bản cuối (`PrismHGS` với tham số mặc định, giống cấu hình v3 dùng
+trong thí nghiệm chính; tag `best-v3`). Các tham số mặc định và cấu hình
 thí nghiệm nằm trong `config/experiment.json`. Lịch sử thử nghiệm và các thành phần đã
 thử rồi bỏ nằm trong `PROGRESS.md`.
 
@@ -128,6 +129,27 @@ return archive
 | Cá thể từ front DP | ít năng lượng nhất |
 | Ngân sách | thời gian (60 s ở thí nghiệm chính) |
 
-## 5. Danh sách thay đổi mô hình và tham số
+## 5. Đóng góp của từng thành phần (ablation)
+
+10 instance ngoài bộ thí nghiệm chính, seed 1–3, 30 s (`PROGRESS.md`):
+bỏ Route DP 0.948 → 0.669; bỏ bước Gap → 0.582; bỏ xử lý khách forced → 0.847
+(R202_B chỉ khả thi 1/3); bỏ ε-SP → 0.939; bỏ ALNS → 0.967 nhưng R202_B chỉ khả thi
+1/3; bỏ lai SREX → 0.967 ở seed 1–3, nhưng với seed 1–6 thì 0.852 so với 0.859
+(không khác biệt). Route DP và bước Gap là hai thành phần quyết định; ε-SP và lai SREX
+đóng góp không phân biệt được với nhiễu ở ngân sách này.
+
+## 6. Những gì đã thử và bỏ
+
+| Thử | Kết quả | Vì sao bỏ |
+|---|---|---|
+| Route DP ở mọi lần giải mã | tốt ở cửa sổ hẹp, không tìm ra lời giải ở C201_B, RC201_B | quá chậm với route dài |
+| Route DP chỉ cho lời giải vào archive | HV 0.27 so với 0.61 | vẫn tốn thời gian, không giúp quần thể |
+| Polish cuối 5% ngân sách | +0.01 HV | trong nhiễu |
+| Cổng "battery" | 0.825 so với 0.925 | kém hơn |
+| Cột Route DP trong ε-SP | 0.758 so với 0.833 | kém hơn |
+| Quần thể 50 | 0.844 so với 0.831 | trong nhiễu |
+| Bỏ lai SREX | 0.852 so với 0.859 | không khác biệt |
+
+## 7. Danh sách thay đổi mô hình và tham số
 
 Xem `PROGRESS.md`, mục "Thay đổi mô hình" và "Thay đổi tham số / cấu hình".

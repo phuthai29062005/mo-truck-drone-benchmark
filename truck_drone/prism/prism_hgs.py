@@ -3,13 +3,15 @@
 Each step is one of three moves on a parent drawn from the population:
   ALNS (20%)  ruin and recreate with a time-window aware insertion;
   Gap  (10%)  ruin and recreate an endpoint of the largest gap in the archive;
-  HGS  (70%)  optional SREX crossover, then one route mutation.
+  Spread (5%) move customers off the longest route of the archive's
+              min-makespan solution, min-max insertion with one idle truck;
+  HGS  (65%)  optional SREX crossover, then one route mutation.
 Every child is decoded (greedy plan, then Route DP if that plan is feasible)
 and offered to the Pareto archive. Every `sp_every` steps an epsilon-
 constrained set-partitioning master recombines archive routes.
 
 The defaults are the final configuration used in the experiments. The
-switches route_dp, dp_gate, jump, reach_penalty and dp_pick exist so the
+switches route_dp, dp_gate, jump, reach_penalty, dp_pick and spread_rate exist so the
 contribution of each part can be measured (ablation).
 """
 
@@ -34,7 +36,7 @@ class PrismHGS:
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
                  time_limit=None, max_evaluations=None,
                  route_dp=True, dp_gate=True, dp_pick="energy",
-                 jump=True, reach_penalty=100000.0, spread_rate=0.0):
+                 jump=True, reach_penalty=100000.0, spread_rate=0.05):
         """generations x pop_size caps the number of steps; time_limit (s) and
         max_evaluations (decodes) stop earlier when given.
 
@@ -45,7 +47,8 @@ class PrismHGS:
         jump, reach_penalty: handling of drone-only customers (variant B) in the
                  greedy decoder and in the insertion repair.
         spread_rate: share of steps that start from the archive's min-makespan
-                 solution and move customers off its longest route (round 4).
+                 solution and move customers off its longest route (round 4;
+                 0 gives v3).
         """
         self.problem = problem
         self.generations = generations

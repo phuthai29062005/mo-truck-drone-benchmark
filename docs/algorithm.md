@@ -5,8 +5,8 @@ Master, inside Hybrid Genetic Search. Thuật toán đề xuất cho bài toán 
 đa mục tiêu (makespan, năng lượng) với điểm hẹn linh hoạt, sạc từng phần và cửa sổ
 thời gian mềm (`docs/problem_specification.md`).
 
-Mục này mô tả phiên bản cuối (`PrismHGS` với tham số mặc định, giống cấu hình v3 dùng
-trong thí nghiệm chính; tag `best-v3`). Các tham số mặc định và cấu hình
+Mục này mô tả phiên bản cuối **v4** (`PrismHGS` với tham số mặc định; tag `best-v4`;
+`config/experiment_v4.json`). v4 = v3 + bước spread (mục 3). Các tham số mặc định và cấu hình
 thí nghiệm nằm trong `config/experiment.json`. Lịch sử thử nghiệm và các thành phần đã
 thử rồi bỏ nằm trong `PROGRESS.md`.
 
@@ -92,6 +92,8 @@ while còn ngân sách (thời gian hoặc số lần giải mã):
                          liên quan, chọn thích nghi); sửa bằng tw_insert; con thay kẻ thua
     elif r < 0.3: Gap:   từ một đầu mút của khe HV lớn nhất trong archive, phá–sửa như ALNS;
                          con chỉ vào archive
+    elif r < 0.35: Spread: từ lời giải makespan nhỏ nhất của archive (mục bên dưới);
+                         con chỉ vào archive
     else:         HGS:   cha ← tournament(P); với xác suất 0.3 lai SREX với cha thứ hai;
                          đột biến relocate / swap / 2-opt* (chọn thích nghi); con thay kẻ thua
     mỗi con được giải mã (mục 2.4) và đưa vào archive
@@ -105,6 +107,13 @@ return archive
   dừng ngay trước nếu đó là điểm truck ghé (không phải khách forced), nếu không thì từ
   một trong 3 điểm linh hoạt gần khách; hạ ở điểm dừng ngay sau nếu truck ghé, hoặc ở
   một trong 3 điểm linh hoạt gần khách; năng lượng ở trường hợp xấu nhất.
+- **Spread** (`spread_step`, thêm ở vòng 4): lấy lời giải có makespan nhỏ nhất của archive;
+  thêm một route rỗng nếu số route < số truck; chọn route có giờ về depot muộn nhất (chỉ
+  tính truck, có chờ ready time); bỏ ngẫu nhiên q ∈ [5, 15] khách của route đó; chèn lại bằng
+  `minmax_insert`: chi phí của `tw_insert` + 100 × max(0, giờ về depot của route sau khi chèn
+  − giờ về depot muộn nhất của các route khác). Lý do: lời giải ít năng lượng chỉ dùng 3–4
+  truck; biểu diễn bỏ route rỗng và `tw_insert` tối thiểu quãng đường, nên trước v4 không
+  toán tử nào mở thêm truck, và đầu makespan nhỏ của front không tới được.
 - **Thay thế**: con thay cá thể thua trong tournament nếu tốt hơn (vi phạm thấp hơn; khi
   cả hai khả thi thì phải trội).
 - **ε-SP master** (`master.RoutePool`): pool = mọi route của các lời giải vào archive. Chọn
@@ -118,7 +127,8 @@ return archive
 | Tham số | Giá trị |
 |---|---|
 | Kích thước quần thể | 100 |
-| Tỉ lệ bước ALNS / Gap / HGS | 0.2 / 0.1 / 0.7 |
+| Tỉ lệ bước ALNS / Gap / Spread / HGS | 0.2 / 0.1 / 0.05 / 0.65 |
+| Phạt vượt route dài nhất trong `minmax_insert` | 100 |
 | Xác suất lai SREX trong bước HGS | 0.3 |
 | q (số khách bị phá) | 5–15 |
 | Trọng số trễ trong tw_insert | 10 |
@@ -138,6 +148,10 @@ bỏ Route DP 0.948 → 0.669; bỏ bước Gap → 0.582; bỏ xử lý khách 
 (không khác biệt). Route DP và bước Gap là hai thành phần quyết định; ε-SP và lai SREX
 đóng góp không phân biệt được với nhiễu ở ngân sách này.
 
+Bước spread (v4): trên 10 instance ngoài bộ chính có nhiều instance cửa sổ rộng (`results/dev5`,
+seed 1–6, 30 s), HV 0.842 so với 0.758 khi không có nó (4 thắng, 0 thua theo rank-sum
+từng instance). Trên bộ chính, 10 seed, v4 so với v3: 5 thắng, 18 hòa, 1 thua (R105_B).
+
 ## 6. Những gì đã thử và bỏ
 
 | Thử | Kết quả | Vì sao bỏ |
@@ -149,6 +163,7 @@ bỏ Route DP 0.948 → 0.669; bỏ bước Gap → 0.582; bỏ xử lý khách 
 | Cột Route DP trong ε-SP | 0.758 so với 0.833 | kém hơn |
 | Quần thể 50 | 0.844 so với 0.831 | trong nhiễu |
 | Bỏ lai SREX | 0.852 so với 0.859 | không khác biệt |
+| Spread 10% (thay vì 5%) | 0.873 so với 0.842 (v3: 0.758) | cùng 4 thắng / 0 thua với v3, nhưng C102_B và C103_A kém đi (không có ý nghĩa); chọn mức nhỏ hơn |
 
 ## 7. Danh sách thay đổi mô hình và tham số
 

@@ -177,3 +177,15 @@ Bước spread (vòng 4) được đo riêng: trên 10 instance dev, seed 1–6,
 | v2 (`best-v2`) | + F jump và phạt khách forced không tới được | 24/0/0 (5 seed) |
 | v3 (`best-v3`) | cá thể = lời giải ít năng lượng nhất của front DP | 24/0/0 (5 và 10 seed) |
 | v4 (`best-v4`, bản cuối) | + bước spread 5% | 24/0/0 (10 seed) |
+
+## Thí nghiệm rộng: 112 instance × 5 seed × 30 s
+
+Chi tiết v4: `results/summary_all112_v4.md` (`results/all112_v4`; baseline dùng lại từ `results/all112`). Bản v3: `results/summary_all112.md`.
+
+| So với | Thắng | Hòa | Thua |
+|---|---|---|---|
+| NSGA-II | 110 | 2 | 0 |
+| NSGA-III | 111 | 1 | 0 |
+| MOEA/D | 110 | 2 | 0 |
+
+HV trung bình 1.095 so với 0.306 / 0.303 / 0.290. Lần chạy khả thi: 558/560 so với 494 / 490 / 451. Hòa ở C104_A (với NSGA-II và MOEA/D) và RC206_B (PRISM-HGS khả thi 3/5). Có 15 instance mà baseline có makespan nhỏ nhất thấp hơn mọi lần chạy PRISM-HGS (v3: 32), ví dụ R211_A 589 so với 521, RC208_A 545 so với 484, R112_A 161 so với 137. v4 so với v3: 12 thắng, 99 hòa, 1 thua (R110_A). 152/10225 điểm Pareto về depot sau giờ đóng depot (mô hình không coi là ràng buộc cứng).

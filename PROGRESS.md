@@ -3,34 +3,56 @@
 > Phiên mới: đọc file này trước, làm tiếp từ mục "Đang làm / Việc tiếp theo".
 > Không push lên remote. Baseline (`truck_drone/algorithms.py`, `encoding.py`) không được sửa.
 
-## Báo cáo ngắn
+## Báo cáo ngắn (07:00, 16/11/2026)
 
-_(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
+**Đã làm.** Đọc và đánh giá mô hình (không sửa simulator; mọi tham số đều có nguồn). Thêm 22 unit test, tổng 44 test pass. Thêm runner resumable, script tổng hợp và validator. Viết Route DP + Outer Split và tích hợp vào PRISM-HGS. Qua 5 vòng cải tiến được 4 phiên bản (tag `best-v1` … `best-v4`). Chạy so sánh với NSGA-II, NSGA-III, MOEA/D (không sửa baseline, chỉ chạy) trên cùng máy, cùng ngân sách thời gian và cùng số worker.
 
-- **Kết quả chính (v1, đã kiểm chứng):** 24 instance (C101, C105, C201, C205, R101, R105, R201, R205, RC101, RC105, RC201, RC205; biến thể A và B) × 5 seed × 60 s mỗi lần chạy, cùng máy, 6 worker. PRISM-HGS v1 có HV cao nhất trên cả 24/24 instance. Wilcoxon rank-sum (α = 0.05) cho 23 thắng, 1 hòa, 0 thua với cả NSGA-II, NSGA-III và MOEA/D; trận hòa là C201_B (PRISM-HGS chỉ khả thi 2/5 seed, baseline 0–1/5). HV trung bình 1.073 so với 0.313 / 0.317 / 0.246. Tỉ lệ có lời giải khả thi 117/120 so với 107 / 104 / 97. Mỗi front trung bình 11.7 điểm so với 2.0–2.4.
-- **Kiểm chứng:** validator độc lập replay lại mọi lời giải (1371 của PRISM-HGS, 692 của baseline), 0 lỗi. 41 unit test pass.
-- **Lưu ý:** PRISM-HGS làm ít lần đánh giá hơn nhiều (20k so với 113–135k) vì mỗi bước đắt hơn; ngân sách bằng nhau là thời gian. Cấu hình v1 được chọn trên 6 instance nằm trong bộ chính (seed 1–3, 30 s), xem vòng 0.
-- Chi tiết: `results/summary.md`.
+**Thuật toán đề xuất có tốt hơn baseline không?** Có, rõ ràng, với ngân sách thời gian ngắn đã thử.
+- **Bộ chính:** 24 instance (C/R/RC × 1 và 5 × A/B), 10 seed, 60 s mỗi lần chạy. PRISM-HGS v4 có HV cao hơn có ý nghĩa ở **24/24 instance so với mỗi baseline** (Wilcoxon rank-sum, α = 0.05; 0 hòa, 0 thua).
+  - HV trung bình 1.137 so với 0.365 / 0.366 / 0.299.
+  - Lần chạy có lời giải khả thi: 239/240 so với 209 / 207 / 193.
+  - Mỗi front có trung bình 13.0 điểm, so với 2.1–2.5 của baseline.
+- **Thí nghiệm rộng:** 112 instance, 5 seed, 30 s. W/T/L = 110/2/0, 111/1/0, 110/2/0; các trận hòa ở C104_A và RC206_B.
+  - HV 1.095 so với 0.306 / 0.303 / 0.290.
+  - Khả thi 558/560 so với 494 / 490 / 451.
+- **Kiểm chứng:** validator độc lập replay lại mọi lời giải, 0 lỗi.
+
+**Điểm yếu và lưu ý.**
+1. Ở các instance cửa sổ rộng, baseline (dùng cả 25 truck) đôi khi tìm được makespan nhỏ hơn. Vòng 4 (bước spread) giảm số instance như vậy từ 32 xuống 15/112, nhưng chưa hết (R211_A 589 so với 521, RC208_A 545 so với 484). PRISM-HGS thắng chủ yếu nhờ phần ít năng lượng của front (E_min thấp hơn 30–50%).
+2. PRISM-HGS làm ít lần giải mã hơn khoảng 7 lần; ngân sách công bằng ở đây là thời gian thực.
+3. Cấu hình v1 được chọn trên 6 instance nằm trong bộ chính (vòng 0). Từ vòng 1 trở đi chỉ chọn trên instance ngoài bộ chính, nhưng những instance đó nằm trong thí nghiệm rộng 112.
+4. Ngân sách 30–60 s × 5–10 seed nhỏ hơn nhiều so với giao thức trong docs (600 s × 30 lần chạy). Chỉ có Solomon 100 khách, chưa có Homberger.
+5. 1/240 lần chạy (RC201_B seed 10) và 2/560 lần chạy (RC206_B) không có lời giải khả thi.
+
+**Còn tồn đọng, cần người dùng quyết định.**
+- Giờ đóng cửa depot: hiện không là ràng buộc cứng. 12/3120 điểm Pareto của PRISM-HGS trên bộ chính và 152/10225 trên bộ rộng về depot muộn (họ R1/RC1).
+- Định nghĩa Type A/B trong yêu cầu khác với định nghĩa trong repo; repo giữ định nghĩa đã chốt ngày 09/11.
+- Drone không tốn năng lượng khi chờ và khi phục vụ (giả định hạ cánh tại khách).
+
+**Bước tiếp theo đề xuất.**
+- Thu hẹp khoảng cách ở đầu makespan: spread có mục tiêu theo cận dưới, hoặc ε-SP với τ dưới makespan nhỏ nhất hiện có.
+- Chạy lâu hơn (600 s) và nhiều seed hơn trên bộ chính.
+- Thêm Homberger 200 khách.
+- Ablation đầy đủ cho v4.
+
+**Kết quả chi tiết.**
+- `results/summary.md`: bộ chính, v4, 10 seed, kèm hình Pareto.
+- `results/summary_all112_v4.md`: thí nghiệm rộng.
+- `docs/algorithm.md`: thuật toán bản cuối.
+- Các mục bên dưới: nhật ký từng vòng.
 
 ## Trạng thái
 
 ### Đã xong
-- [x] Đọc repo: README, docs/*, model.py, encoding.py, algorithms.py, truck_drone/prism/*, scripts/*, tests/*.
-- [x] Test hiện có: `test_baselines.py` 15/15 pass; 6 script test dạng in ra (alns, build_route, can_fly, master, population, srex) chạy không lỗi.
-- [x] Đo tốc độ: NSGA-II ~0.4 ms/đánh giá, PRISM-HGS ~1.1 ms/bước (R101_A, C101_B).
-- [x] Thêm ngân sách `time_limit` / `max_evaluations` và lịch sử archive (mỗi 5 s) cho `PrismHGS`.
-- [x] `scripts/run_experiments.py`: runner resumable, mỗi (thuật toán, instance, seed) ghi 1 file JSON ngay khi xong.
-- [x] `config/experiment.json`: cấu hình chuẩn của thí nghiệm chính.
-- [x] 22:52 khởi chạy baseline v1 (NSGA-II, NSGA-III, MOEA/D; 24 instance × 5 seed × 60 s; 6 worker), log `logs/baselines_v1.log`, kết quả `results/v1/`.
-
-- [x] 19 unit test mới (`tests/test_core.py`): mỗi khách đúng 1 lần, tải, pin, ε_L, khách forced, đồng bộ rendezvous, sạc khi dừng, makespan/energy tính tay, dominance, archive, HV (tính tay + Monte Carlo), IGD+, ε, spacing, validator độc lập trên front thật. 7 test Route DP (`tests/test_route_dp.py`). Tổng 41 test pass.
-- [x] Route DP + Outer Split (`truck_drone/prism/route_dp.py`), `FrontDecoder` (`decoder.py`). Khớp simulator 0 sai lệch trên 1093 phương án (4 instance); luôn phủ phương án tham lam; tốt hơn hẳn ở 136/172 route.
-- [x] `scripts/summarize.py` (bảng, Wilcoxon, hình), `scripts/quick_compare.py` (so nhanh khi phát triển).
+- [x] Đọc repo, test, đo tốc độ; runner resumable (`scripts/run_experiments.py`), `config/experiment*.json`.
+- [x] 44 unit test (`tests/test_core.py` 19, `tests/test_route_dp.py` 7, `tests/test_spread.py` 3, `tests/test_baselines.py` 15).
+- [x] Route DP + Outer Split + FrontDecoder; khớp simulator 0 sai lệch trên 1093 phương án.
+- [x] `scripts/summarize.py`, `scripts/validate_results.py`, `scripts/quick_compare.py`.
+- [x] Vòng 0–4, tag `best-v1` … `best-v4`; ablation v3; thí nghiệm rộng v3 và v4; độ nhạy ε_L (v3); bộ chính 10 seed (v3 và v4).
+- [x] `docs/algorithm.md` (bản cuối v4).
 
 ### Đang làm
-- Ablation bản cuối (`results/ablation/`, `logs/ablation.log`, 10 instance ngoài bộ chính × 3 seed × 30 s).
-- Thí nghiệm rộng 112 instance × 5 seed × 30 s: baseline đang chạy (`results/all112/`, `logs/baselines_all112.log`, 1680 job, ~2h20, bắt đầu 00:35). PRISM-HGS bản cuối chạy sau.
-- Vòng 2 (`results/dev4/`): chọn cá thể theo năng lượng, cột Route DP trong ε-SP, quần thể 50; trên C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B.
+- Không có. Không có tiến trình nào đang chạy.
 
 ### Kết quả bộ chính
 - v1 (`results/v1/`): 23 thắng / 1 hòa / 0 thua với mỗi baseline. Validator: 0 lỗi.
@@ -56,20 +78,22 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 - Kiểm tra: cùng tuỳ chọn, cùng ngân sách 2500–4000 lần giải mã, archive trùng khớp hoàn toàn với code cũ trên R101_A, C101_B, RC201_B, R101_B; mặc định mới cho đúng kết quả của cấu hình v3. 41 test pass.
 
 ### Việc tiếp theo
-1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
-2. Route DP (decoder Pareto theo nhãn) thay `build_route` tham lam; kiểm tra khớp simulator.
-3. Chạy PRISM-HGS v1 cùng cấu hình; `scripts/summarize.py` → `results/summary.md` + hình.
-4. Vòng cải tiến, tag `best-vN`.
-5. `docs/algorithm.md`.
+1. Người dùng trả lời các câu hỏi mở (giờ đóng depot, Type A/B, năng lượng drone khi phục vụ).
+2. Thu hẹp khoảng cách ở đầu makespan (xem báo cáo ngắn).
+3. Thí nghiệm theo giao thức đầy đủ (600 s, nhiều seed), Homberger.
 
 ### Lệnh để tiếp tục
 ```bash
-# baseline (bỏ qua job đã có file kết quả)
-nohup env PYTHONPATH=. python scripts/run_experiments.py --algorithms NSGA-II NSGA-III MOEA/D --out results/v1 > logs/baselines_v1.log 2>&1 &
-# thuật toán đề xuất
-nohup env PYTHONPATH=. python scripts/run_experiments.py --algorithms PRISM-HGS --out results/v1 > logs/prism_v1.log 2>&1 &
 # test
 PYTHONPATH=. python -m unittest discover -s tests -p "test_*.py"
+# bộ chính, PRISM-HGS bản cuối (v4 = mặc định), seed 1-10; bỏ qua job đã có file kết quả
+nohup env PYTHONPATH=. python scripts/run_experiments.py --config config/experiment_v4.json --algorithms PRISM-HGS --out results/v4 > logs/prism_v4.log 2>&1 &
+# baseline (không sửa code baseline)
+nohup env PYTHONPATH=. python scripts/run_experiments.py --config config/experiment_v4.json --algorithms NSGA-II NSGA-III MOEA/D --out results/<thư mục mới> > logs/<tên>.log 2>&1 &
+# tái tạo v3: thêm --prism-options '{"spread_rate": 0}'
+# kiểm tra và tổng hợp
+PYTHONPATH=. python scripts/validate_results.py results/v4
+PYTHONPATH=. python scripts/summarize.py results/main10_v4 --out results/summary.md --figures results/figures/main10_v4 --plot C101_B R101_A RC105_B C201_A C201_B R205_A R201_B RC201_B
 ```
 
 ## Tóm tắt mô hình (đọc từ code, `truck_drone/model.py`)
@@ -150,6 +174,9 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 
   Ở các instance C, makespan nhỏ nhất bị cửa sổ thời gian cố định (C102_B 1067, C103_A 1014 ở mọi cấu hình), nên bước spread chỉ ăn ngân sách (ít hơn ~20% lần giải mã ở mức 0.10).
 - **Chọn ứng viên v4 = v3 + spread 0.05** (`config/experiment_v4.json`): thay đổi nhỏ hơn, không làm hai instance C kém đi. Chạy xác nhận từ 05:27: bộ chính 24 × seed 1–10 × 60 s (`results/v4/`, `logs/prism_v4.log`), sau đó 112 × seed 1–5 × 30 s (`results/all112_v4/`, `logs/prism_all112_v4.log`). Baseline dùng lại (không chạy lại).
+- **Xác nhận trên bộ chính** (24 × 10 seed × 60 s): v4 so với v3: 5 thắng (C205_A/B, R205_A/B, RC201_A), 18 hòa, 1 thua (R105_B); signed-rank p = 0.016. So với baseline vẫn 24/0/0. Ở R205_A/B, makespan nhỏ nhất trung bình 762.7 / 767.1 (v3: 792 / 797; baseline 759.1).
+- **Xác nhận trên bộ rộng** (112 × 5 seed × 30 s; `results/all112_v4`, `results/summary_all112_v4.md`): v4 so với v3: 12 thắng, 99 hòa, 1 thua (R110_A); signed-rank p < 0.001. So với baseline 110/2/0, 111/1/0, 110/2/0 (hòa ở C104_A, RC206_B). Số instance mà baseline có makespan thấp hơn mọi lần chạy PRISM-HGS: 32 → 15. Validator 0 lỗi.
+- **Chọn v4 làm bản cuối** (mặc định `spread_rate = 0.05`, tag `best-v4`).
 - Lưu ý công bằng: v4 chạy riêng (6 worker, chỉ PRISM-HGS), giống cách v3 và baseline chạy; 41+3 unit test chạy một lần (~9 s) lúc v4 mới bắt đầu, chỉ có thể làm v4 chậm hơn chứ không nhanh hơn.
 
 ## Thay đổi mô hình
@@ -162,6 +189,8 @@ Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi
 |---|---|---|---|
 | `PrismHGS` | chỉ có số thế hệ, không có ngân sách thời gian | thêm `time_limit`, `max_evaluations` | so sánh công bằng cùng ngân sách |
 | Thí nghiệm | docs ghi 30 run × 600 s × 112 instance, M = 5 | đêm nay 5 seed × 60 s × 24 instance, M = 25 | 30×600 s×112×4 thuật toán ≈ 93 ngày CPU, không vừa 9 giờ; M = 5 đã lỗi thời từ khi dùng `fleet_size` |
+| `PrismHGS` mặc định | v3 | v4: `spread_rate = 0.05` (bước spread, `minmax_insert` phạt 100) | vòng 4; `spread_rate = 0` cho lại v3 |
+| Bộ chính | seed 1–5 | seed 1–10 | thêm seed cho kiểm định; baseline seed 6–10 chạy cùng cấu hình (`results/main_extra`) |
 
 ## Quyết định thiết kế
 

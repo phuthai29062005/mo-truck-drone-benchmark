@@ -3,11 +3,13 @@ from scipy.optimize import milp, LinearConstraint, Bounds
 
 class RoutePool:
     
-    def __init__(self, problem, decoder):
+    def __init__(self, problem, decoder, dp=None):
         
         self.problem = problem
         self.decoder = decoder
         self.routes = {}
+        # With a RouteDP, every plan on a route's DP front is its own column.
+        self.dp = dp
         
     def add_route(self, route):
         key = tuple(route)
@@ -22,6 +24,11 @@ class RoutePool:
             self.routes[key] = None
             return
         
+        if self.dp is not None:
+            front = self.dp.front(route)
+            self.routes[key] = front if front else None
+            return
+
         built = self.decoder.build_route(1, route)
         result = self.problem.simulate([built], schedule=True)
         for error in result.errors:
@@ -39,12 +46,25 @@ class RoutePool:
             if len(route) > 0:
                 self.add_route(route)
                 
+    def columns(self, tau):
+        """(route, plan or None, makespan, energy, tardiness) with makespan <= tau."""
+        found = []
+        for key, info in self.routes.items():
+            if info is None:
+                continue
+            if self.dp is None:
+                if info[0] <= tau:
+                    found.append((key, None, info[0], info[1], info[2]))
+            else:
+                for T, E, L, plan in info:
+                    if T <= tau:
+                        found.append((key, plan, T, E, L))
+        return found
+
     def solve(self, ids, tau, time_limit=2.0):
-        keys = []
-        for key in self.routes:
-            info = self.routes[key]
-            if info is not None and info[0] <= tau:
-                keys.append(key)
+        """Routes of the min-energy cover; with a DP, (route, plan) pairs instead."""
+        columns = self.columns(tau)
+        keys = [c[0] for c in columns]
         if len(keys) == 0:
             return None
 
@@ -58,8 +78,8 @@ class RoutePool:
         for j in range(len(keys)):
             for i in keys[j]:
                 cover[row[i], j] = 1
-            energy[j] = self.routes[keys[j]][1]
-            late[j] = self.routes[keys[j]][2]
+            energy[j] = columns[j][3]
+            late[j] = columns[j][4]
 
         constraints = [
             LinearConstraint(cover, 1, 1),
@@ -74,5 +94,8 @@ class RoutePool:
         routes = []
         for j in range(len(keys)):
             if result.x[j] > 0.5:
-                routes.append(list(keys[j]))
+                if self.dp is None:
+                    routes.append(list(keys[j]))
+                else:
+                    routes.append((list(keys[j]), columns[j][1]))
         return routes

@@ -18,7 +18,7 @@ class PrismHGS:
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
                  time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random", dp_polish=False,
-                 dp_gate=False, final_polish=0.0):
+                 dp_gate=False, final_polish=0.0, sp_dp=False):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
@@ -44,7 +44,12 @@ class PrismHGS:
 
         self.sp_every = sp_every
         self.sp_time = sp_time
-        self.pool = RoutePool(problem, self.decoder)
+        self.sp_dp = sp_dp
+        if sp_dp:
+            from .route_dp import RouteDP
+            self.pool = RoutePool(problem, self.decoder, dp=RouteDP(problem, n_sites=2, cap=8))
+        else:
+            self.pool = RoutePool(problem, self.decoder)
 
         # Budget: stop at whichever comes first (None = no limit).
         self.time_limit = time_limit
@@ -221,5 +226,21 @@ class PrismHGS:
         routes = self.pool.solve(self.ids, tau, self.sp_time)
         if routes is None:
             return
-        child = self.decoder.decode_routes(routes)
+        if self.sp_dp:
+            child = self.build_planned(routes)
+        else:
+            child = self.decoder.decode_routes(routes)
         self.offer(child)
+
+    def build_planned(self, chosen):
+        """An Individual from (route, plan) pairs picked by the master."""
+        from .individual import Individual
+        plans = []
+        blocks = []
+        for k, (route, (nodes, segments)) in enumerate(chosen):
+            plans.append({"pair_id": k + 1, "truck_route": list(nodes),
+                          "segments": [dict(seg) for seg in segments]})
+            blocks.append(route)
+        result = self.problem.simulate(plans, schedule=True)
+        tour = [i for block in blocks for i in block]
+        return Individual(tour, result, blocks)

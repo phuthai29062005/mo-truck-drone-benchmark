@@ -152,9 +152,19 @@ class FrontDecoder(Decoder):
     def evaluate(self, tour, blocks):
         if self.gate:
             greedy = super().evaluate(tour, blocks)
-            if not greedy.is_feasible():
+            # "battery": also try the DP when the battery is the only problem,
+            # since the DP can choose other landings or charge more.
+            rescue = (self.gate == "battery" and greedy.result.errors and
+                      all(e.startswith("Battery violation") for e in greedy.result.errors))
+            if not greedy.is_feasible() and not rescue:
                 self.last_front = []
                 return greedy
+            if rescue:
+                child = self.evaluate_dp(tour, blocks, greedy)
+                return child if child.is_feasible() else greedy
+        return self.evaluate_dp(tour, blocks, None)
+
+    def evaluate_dp(self, tour, blocks, greedy):
         fronts = []
         for block in blocks:
             dp = self.dp_long if len(block) > self.long_route else self.dp
@@ -167,7 +177,7 @@ class FrontDecoder(Decoder):
             fronts.append(front)
         if fronts is None:
             self.last_front = []
-            return super().evaluate(tour, blocks)
+            return greedy if greedy is not None else super().evaluate(tour, blocks)
         combined = self.outer.combine(fronts)
         if self.pick == "random":
             chosen = self.rng.randrange(len(combined))

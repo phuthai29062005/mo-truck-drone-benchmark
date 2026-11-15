@@ -1,0 +1,106 @@
+# PRISM-HGS — mô tả thuật toán (đúng với code trong `truck_drone/prism/`)
+
+**PRISM-HGS** = Pareto Resource-constrained Split with Integrated Set-partitioning
+Master, inside Hybrid Genetic Search. Thuật toán đề xuất cho bài toán truck–drone
+đa mục tiêu (makespan, năng lượng) với điểm hẹn linh hoạt, sạc từng phần và cửa sổ
+thời gian mềm (`docs/problem_specification.md`).
+
+Mục này mô tả phiên bản dùng trong thí nghiệm chính. Các tham số mặc định và cấu hình
+thí nghiệm nằm trong `config/experiment.json`. Lịch sử thử nghiệm và các thành phần đã
+thử rồi bỏ nằm trong `PROGRESS.md`.
+
+## 1. Biểu diễn
+
+Một cá thể là **một danh sách route** (mỗi route là dãy khách theo thứ tự), không phải
+giant tour. Mọi toán tử làm việc trực tiếp trên danh sách route; không tách lại tour.
+Quyết định truck hay drone, điểm hạ và lượng sạc **không** nằm trong nhiễm sắc thể: bộ
+giải mã quyết định chúng cho từng route.
+
+## 2. Giải mã
+
+### 2.1 Giải mã tham lam (`Decoder.build_route`)
+Đi lần lượt các khách của route. Khách drone-eligible được bay nếu drone đến được
+khách kế tiếp làm điểm đón (D-C) với năng lượng ở trường hợp xấu nhất (phóng rất muộn,
+lơ lửng tối đa) nằm trong phần pin dùng được; khách forced (biến thể B) bay về điểm
+linh hoạt gần nhất nếu không đón ở khách kế được. Sau đó simulator tính thời gian sạc
+tối thiểu.
+
+### 2.2 Route DP (`route_dp.RouteDP`)
+Với một route cố định thứ tự `π[0..n-1]`:
+
+```
+nhãn ℓ = (A: giờ sẵn sàng rời điểm dừng, B: pin, E: năng lượng, L: tổng trễ, cha)
+trạng thái (p, v): đã xong p khách đầu, truck đứng ở v (depot, khách, điểm linh hoạt)
+
+states[0][depot] = {(0, B_max, 0, 0)}
+for p = 0 .. n-1:
+    for mỗi trạng thái (p, v):
+        giữ tối đa S nhãn (thin: một nhãn mỗi ô ε; luôn giữ min-L và max-B)
+        for mỗi nhãn ℓ:
+            j = π[p]
+            T:   nếu j không forced: truck đi v→j (sạc khi chạy), phục vụ j  → (p+1, j)
+            nếu j drone-eligible:
+              với mỗi điểm phóng s ∈ {v} ∪ (k_F điểm linh hoạt gần nhất, nếu v không phải điểm linh hoạt):
+                D-C: drone s→j→π[p+1], truck s→π[p+1] rồi phục vụ π[p+1]   → (p+2, π[p+1])
+                     (π[p+1] không được là khách forced)
+                D-F: drone s→j→f, truck s→f, f ∈ k_F điểm gần nhất (+ depot nếu p = n-1) → (p+1, f)
+              mỗi sortie: sạc tối thiểu khi dừng (chia đôi như simulator); bỏ nếu pin < B_min
+        bỏ nhãn có L > ε_L; chèn vào trạng thái đích nếu không bị trội
+mọi nhãn cuối: truck về depot; trả về các (T, E, L, phương án) không bị trội
+```
+
+Trội: cùng trạng thái, `A ≤, B ≥, E ≤, L ≤`. An toàn vì (i) rời sớm không đến muộn hơn
+(chỉ có chờ tới ready time) và (ii) rời sớm không tốn pin hơn: trong `flight`, rời sớm
+làm drone chờ khách mở cửa lâu hơn (không tính năng lượng) và làm thời gian lơ lửng
+`H = max(0, Δ^T − Δ^D)` giảm.
+
+Tham số: `k_F = 3`, `S = 16`; route dài hơn 15 khách dùng `k_F = 2`, `S = 8`. Có cache
+theo route (tuple khách). Đã kiểm tra: mọi phương án DP trả ra khớp
+`Problem.simulate(schedule=True)` (0 sai lệch), và front DP luôn phủ phương án tham lam.
+
+### 2.3 Outer Split (`route_dp.OuterSplit`)
+Ghép front của các route: `(T, E, L) ⊕ (t, e, l) = (max(T, t), E + e, L + l)`, bỏ
+tổ hợp có `L > ε_L`, giữ các tổ hợp không bị trội (tối đa 64, rải đều theo makespan).
+Kết quả là front các lời giải đầy đủ của **cùng một tập route**.
+
+### 2.4 Giải mã có cổng (`FrontDecoder`, `gate=True`)
+```
+x ← giải mã tham lam(routes)
+if x không khả thi: return x                   # giai đoạn tìm khả thi vẫn nhanh
+F ← Outer Split(Route DP(r) cho mỗi route r)
+cá thể trả về ← một phần tử ngẫu nhiên của F
+mọi phần tử khác của F không bị archive trội → đưa vào archive
+```
+
+## 3. Vòng lặp chính (`prism_hgs.PrismHGS.run`)
+
+```
+P ← 100 cá thể: thứ tự theo due time (có nhiễu) hoặc ngẫu nhiên,
+     chèn từng khách vào 25 route rỗng bằng tw_insert
+archive ← các cá thể khả thi không bị trội của P
+while còn ngân sách (thời gian hoặc số lần giải mã):
+    r ← U(0, 1)
+    if r < 0.2:   ALNS:  cha ← tournament(P); phá q ∈ [5, 15] khách (ngẫu nhiên hoặc
+                         liên quan, chọn thích nghi); sửa bằng tw_insert; con thay kẻ thua
+    elif r < 0.3: Gap:   từ một đầu mút của khe HV lớn nhất trong archive, phá–sửa như ALNS;
+                         con chỉ vào archive
+    else:         HGS:   cha ← tournament(P); với xác suất 0.3 lai SREX với cha thứ hai;
+                         đột biến relocate / swap / 2-opt* (chọn thích nghi); con thay kẻ thua
+    mỗi con được giải mã (mục 2.4) và đưa vào archive
+    mỗi 1000 bước: ε-SP master
+return archive
+```
+
+- **tw_insert**: chèn tham lam với chi phí = tăng quãng đường + 10 × tăng trễ (mô phỏng
+  chỉ truck) + 1000 × quá tải.
+- **Thay thế**: con thay cá thể thua trong tournament nếu tốt hơn (vi phạm thấp hơn; khi
+  cả hai khả thi thì phải trội).
+- **ε-SP master** (`master.RoutePool`): pool = mọi route của các lời giải vào archive. Chọn
+  τ trong các makespan của archive và trung điểm của chúng; giải set partitioning
+  `min Σ E_r x_r` với phủ đúng 1 lần, `Σ x_r ≤ M`, `Σ L_r x_r ≤ ε_L`, chỉ các route có
+  `T_r ≤ τ` (scipy `milp` / HiGHS, giới hạn 2 s). Lời giải chỉ vào archive, không vào
+  quần thể (đưa vào quần thể làm kém đi, xem `PROGRESS.md`).
+
+## 4. Danh sách thay đổi mô hình và tham số
+
+Xem `PROGRESS.md`, mục "Thay đổi mô hình" và "Thay đổi tham số / cấu hình".

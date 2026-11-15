@@ -104,6 +104,21 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 - **Chọn v3 = v2 + chọn theo năng lượng** (`config/experiment_v3.json`). Thắng ở C103_A, C204_A, R204_A, RC103_A, RC204_A; thua nhẹ ở C102_B, R102_B, R103_A.
 - v3 chạy bộ chính với 2 worker vì thí nghiệm rộng đang dùng 6 worker; tổng tải 8 tiến trình như lúc chạy baseline của bộ chính.
 
+### Ablation bản cuối (v3) — 10 instance ngoài bộ chính (C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B, RC102_B, R202_B), seed 1–3, 30 s (`results/ablation/`)
+
+| Cấu hình | HV trung bình | Ghi chú |
+|---|---|---|
+| đầy đủ | 0.948 | |
+| bỏ Route DP | 0.669 | thành phần quan trọng nhất cùng Gap |
+| bỏ bước Gap | 0.582 | |
+| bỏ xử lý khách forced (jump + phạt) | 0.847 | R202_B khả thi 1/3 |
+| bỏ ε-SP | 0.939 | đóng góp nhỏ, trong nhiễu |
+| bỏ ALNS | 0.967 | cao hơn một chút nhưng R202_B khả thi 1/3 → giữ ALNS |
+| bỏ lai SREX | 0.967 | cao hơn, không mất khả thi |
+
+### Vòng 3 — bỏ lai SREX?
+- Giả thuyết: với ngân sách thời gian, SREX tốn bước mà ít tạo con tốt (khớp ghi nhận cũ: lai OX/SREX không giúp ở lớp bài toán này). Đang xác nhận bằng seed 4–6 cùng 10 instance.
+
 ## Thay đổi mô hình
 
 Không sửa mô hình vật lý (simulator) đêm nay: không tìm thấy lỗi có lý do rõ ràng, và mọi tham số đều đã có nguồn. Vì vậy baseline và thuật toán đề xuất chạy trên đúng một mô hình.

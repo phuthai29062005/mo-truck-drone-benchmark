@@ -147,3 +147,42 @@ def related_removal(problem, routes, q, rng):
         routes[r].pop(p)
     
     return removed
+
+def route_end(problem, route):
+    """Truck-only return time to the depot (waiting for ready times included)."""
+    factor = problem.p["detour_factor"] / problem.p["truck_speed"]
+    clock = 0.0
+    previous = 0
+    for i in route:
+        customer = problem.customers[i]
+        clock += problem.dist[previous, i] * factor
+        clock = max(clock, customer["ready_time"]) + customer["service_time"]
+        previous = i
+    return clock + problem.dist[previous, 0] * factor
+
+
+def minmax_insert(problem, routes, removed, weight, reach_penalty=0.0, span_weight=100.0):
+    """Like tw_insert, plus span_weight x (how far the route's truck-only end time
+    goes past the latest end time of the other routes). Empty routes are used
+    when that is cheaper, so customers spread over more trucks (lower makespan)."""
+    for i in removed:
+        demand = problem.customers[i]["demand"]
+        ends = [route_end(problem, route) if route else 0.0 for route in routes]
+        best = None
+        for r in range(len(routes)):
+            others = max([e for k, e in enumerate(ends) if k != r], default=0.0)
+            over = max(0.0, route_load(problem, routes[r]) + demand - problem.capacity)
+            before = route_tardiness(problem, routes[r])
+            lost = unreachable_count(problem, routes[r]) if reach_penalty else 0
+            for p in range(len(routes[r]) + 1):
+                new_route = routes[r][:p] + [i] + routes[r][p:]
+                late = route_tardiness(problem, new_route) - before
+                span = max(0.0, route_end(problem, new_route) - others)
+                cost = (insert_cost(routes[r], p, i, problem.dist) + weight * late
+                        + 1000 * over + span_weight * span)
+                if reach_penalty and problem.forced:
+                    cost += reach_penalty * (unreachable_count(problem, new_route) - lost)
+                if best is None or cost < best[0]:
+                    best = (cost, r, p)
+        routes[best[1]].insert(best[2], i)
+    return routes

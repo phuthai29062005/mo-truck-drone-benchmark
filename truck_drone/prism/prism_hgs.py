@@ -16,7 +16,7 @@ contribution of each part can be measured (ablation).
 import random
 import time
 
-from .alns import random_removal, related_removal, tw_insert
+from .alns import minmax_insert, random_removal, related_removal, route_end, tw_insert
 from .archive import ParetoArchive
 from .decoder import Decoder, FrontDecoder
 from .master import RoutePool
@@ -34,7 +34,7 @@ class PrismHGS:
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
                  time_limit=None, max_evaluations=None,
                  route_dp=True, dp_gate=True, dp_pick="energy",
-                 jump=True, reach_penalty=100000.0):
+                 jump=True, reach_penalty=100000.0, spread_rate=0.0):
         """generations x pop_size caps the number of steps; time_limit (s) and
         max_evaluations (decodes) stop earlier when given.
 
@@ -44,6 +44,8 @@ class PrismHGS:
                  ("energy", "makespan" or "random").
         jump, reach_penalty: handling of drone-only customers (variant B) in the
                  greedy decoder and in the insertion repair.
+        spread_rate: share of steps that start from the archive's min-makespan
+                 solution and move customers off its longest route (round 4).
         """
         self.problem = problem
         self.generations = generations
@@ -65,6 +67,7 @@ class PrismHGS:
         self.reach_penalty = reach_penalty
         self.destroy = OperatorSelector(2)
         self.gap_rate = gap_rate
+        self.spread_rate = spread_rate
 
         self.sp_every = sp_every
         self.sp_time = sp_time
@@ -125,6 +128,8 @@ class PrismHGS:
                     self.alns_step(population)
                 elif r < self.alns_rate + self.gap_rate and len(self.archive) > 0:
                     self.gap_step()
+                elif r < self.alns_rate + self.gap_rate + self.spread_rate and len(self.archive) > 0:
+                    self.spread_step()
                 else:
                     self.hgs_step(population)
                 steps += 1
@@ -177,6 +182,22 @@ class PrismHGS:
 
         offspring = self.decoder.decode_routes(routes)
         self.destroy.update(destroy, self.offer(offspring))
+
+    def spread_step(self):
+        """Remove q customers from the longest route (truck-only end time) of the
+        archive's min-makespan solution; reinsert them with minmax_insert."""
+        start = min(self.archive.members, key=lambda m: m.objectives[0])
+        routes = [route for route in self.copy_routes(start.routes) if route]
+        if len(routes) < self.problem.n_pairs:
+            routes.append([])          # one idle truck may be opened
+        longest = max(range(len(routes)), key=lambda r: route_end(self.problem, routes[r]) if routes[r] else 0.0)
+        route = routes[longest]
+        q = min(len(route), self.rng.randint(self.alns_min, self.alns_max))
+        removed = self.rng.sample(route, q)
+        for i in removed:
+            route.remove(i)
+        minmax_insert(self.problem, routes, removed, self.alns_weight, self.reach_penalty)
+        self.offer(self.decoder.decode_routes(routes))
 
     def ruin_recreate(self, routes):
         q = self.rng.randint(self.alns_min, self.alns_max)

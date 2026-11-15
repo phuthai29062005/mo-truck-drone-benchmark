@@ -37,6 +37,18 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 - v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi.
 - **v3 = bản cuối** (`results/v3/`, `results/v3cmp/`, tag `best-v3`): 24/0/0 với mỗi baseline; khả thi 120/120; HV trung bình 1.120 so với 0.314 / 0.317 / 0.248. v3 so với v2: 1 thắng (C105_B), 22 hòa, 1 thua (RC101_A); so với v1: 3 thắng, 19 hòa, 2 thua (R101_B, RC101_A). HV chỉ giữa các phiên bản PRISM: v1 0.864, v2 0.896, v3 0.914. Nghĩa là cải tiến của vòng 2 trên bộ chính nhỏ, gần như trong nhiễu. Validator: 0 lỗi (1448 lời giải). `results/summary.md` = bản v3.
 
+### Thí nghiệm rộng (`results/all112/`, `results/summary_all112.md`)
+- 112 instance × 5 seed × 30 s, 6 worker; baseline chạy 00:35–02:50, PRISM-HGS bản cuối (mặc định = v3) 02:55–03:41.
+- Wilcoxon (α = 0.05) trên HV: thắng / hòa / thua của PRISM-HGS = 110/2/0 với NSGA-II, 111/1/0 với NSGA-III, 110/2/0 với MOEA/D. Hòa ở RC206_B (PRISM-HGS khả thi 3/5, baseline 2/5) và RC208_A.
+- HV trung bình 1.059 so với 0.316 / 0.312 / 0.299. Khả thi 558/560 so với 494 / 490 / 451. #ND 17.1 so với 2.8–3.7. Validator: 0 lỗi trên 1993 front.
+- Điểm Pareto về depot sau giờ đóng: PRISM-HGS 179/9520 (1.9%, muộn tối đa 33.5 phút, phần lớn R1/RC1), NSGA-II 54/1776, NSGA-III 36/1807, MOEA/D 19/1273.
+
+### Độ nhạy theo ε_L (`results/sens_eps{25,50,100}/`)
+- C101_A, R201_A, RC101_A; PRISM-HGS và NSGA-II; 3 seed; 30 s. HV của PRISM-HGS cao hơn NSGA-II ở cả 9 tổ hợp (ví dụ R201_A: 0.86 / 0.95 / 1.05 so với 0.09 / 0.15 / 0.16 với ε_L = 25 / 50 / 100). Với 3 seed, Wilcoxon rank-sum không thể đạt p < 0.05 (p nhỏ nhất = 0.1), nên không có kết luận thống kê.
+
+### Seed 6–10 cho bộ chính
+- Đang chạy (`results/main_extra/`, `logs/main_extra.log`, 480 job, 6 worker, 4 thuật toán xen kẽ, ~80 phút từ 03:47).
+
 ### Dọn code (nhánh `prism-clean`, worktree ở scratchpad; merge sau khi v3 chạy xong vì runner nạp lại code cho mỗi job)
 - Mặc định của `PrismHGS` = cấu hình cuối (v3). Bỏ các tuỳ chọn đã đo và loại: polish lời giải vào archive, cổng "battery", polish cuối, cột Route DP trong ε-SP (code của chúng còn trong lịch sử git, commit `b178d5b` trở về trước).
 - Kiểm tra: cùng tuỳ chọn, cùng ngân sách 2500–4000 lần giải mã, archive trùng khớp hoàn toàn với code cũ trên R101_A, C101_B, RC201_B, R101_B; mặc định mới cho đúng kết quả của cấu hình v3. 41 test pass.

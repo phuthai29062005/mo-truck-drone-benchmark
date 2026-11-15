@@ -23,7 +23,8 @@ _(sẽ viết lúc cuối phiên)_
 - [x] `scripts/summarize.py` (bảng, Wilcoxon, hình), `scripts/quick_compare.py` (so nhanh khi phát triển).
 
 ### Đang làm
-- Chọn cách dùng Route DP trong PRISM-HGS (thí nghiệm phát triển `results/dev/`, 6 instance × seed 1 × 30 s, không thuộc bộ so sánh chính).
+- Baseline v1 sắp xong (`logs/baselines_v1.log`). Sau đó chạy PRISM-HGS v1 (`config/experiment.json`, DP có cổng).
+- Vòng 1: F jump + phạt khả năng bay trên instance B ngoài bộ chính (`results/dev3/`, `logs/dev_r3.log`).
 
 ### Việc tiếp theo
 1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
@@ -102,4 +103,11 @@ Thí nghiệm phát triển: R101_A, R101_B, C101_B, RC201_B, C201_B, R201_A; se
 - **DP trong vòng lặp (mọi lần giải mã):** HV R101_A 0.08→1.02, R101_B 0.15→1.07, C101_B 0.26→1.05 (front 8–12 điểm thay vì 1). Nhưng chậm 3–17 lần; C201_B, RC201_B không tìm ra lời giải khả thi trong 30 s (bản gốc tìm ra lúc ~25 s); R201_A chỉ 789 bước.
 - **DP polish (chỉ lời giải vào archive):** kém nhất (HV trung bình 0.27 so với 0.61 bản gốc), vì lời giải vào archive rất thường xuyên nên vẫn tốn thời gian mà không giúp quần thể.
 - **Sửa `tw_insert` cho khách forced (truck bỏ qua, phạt 1000 nếu drone không bay được):** tệ hơn hẳn, 0/10 cá thể ban đầu khả thi trên cả 5 instance B, độ trễ ban đầu tăng 5–20 lần. Đã hoàn tác.
-- Đang thử: DP có cổng (chỉ chạy khi giải mã tham lam đã khả thi) và DP rẻ hơn cho route > 15 khách.
+- **DP có cổng** (giải mã tham lam trước; chỉ chạy Route DP khi kết quả đó khả thi) + DP rẻ hơn cho route > 15 khách (k_F = 2, S = 8). 3 seed, cùng 6 instance: HV trung bình base 0.371, **gated 0.809**, DP luôn bật 0.644 (DP luôn bật không tìm ra lời giải nào trên C201_B, RC201_B ở cả 3 seed).
+- **Chọn v1 = DP có cổng** (`best-v1`). Lưu ý trung thực: 6 instance phát triển này nằm trong 24 instance của bộ so sánh chính (seed 1–3, 30 s, khác ngân sách 60 s của bộ chính). Từ vòng 1 trở đi, phát triển chỉ trên instance **ngoài** bộ chính.
+
+### Vòng 1 — trên instance ngoài bộ chính (C102_B, R102_A, R102_B, RC102_B, C202_B, R202_A; seed 1–2; 30 s)
+- **Polish cuối 5% ngân sách** (Route DP k_F = 5, S = 32 trên archive): HV trung bình 0.932 so với 0.921 (C102_B −0.12, C202_B +0.17). Trong nhiễu, không dùng.
+- **Cổng "battery"** (chạy DP cả khi vi phạm duy nhất của bản tham lam là pin): 0.825 so với 0.925 (C102_B 0.29 so với 1.04). Bỏ. (Một lần chạy chẩn đoán vô tình chạy trên C201_B/RC201_B/C201_A do script cũ; cũng kém hơn: 0.374 so với 0.714. Không dùng để chọn.)
+- **Chẩn đoán C201_B:** mọi cá thể ban đầu thiếu pin. `nearest_flex(nguồn, khách)` xếp theo dist(nguồn,f)+dist(khách,f) nên chọn chính trạm truck đang đứng → bay khứ hồi 52 đơn vị trong khi pin dùng được ~30; khách 97 không tới được từ bất kỳ trạm nào (năng lượng tối thiểu 1.154 > 0.8), chỉ phóng được từ một khách ở gần. `tw_insert` không biết điều này.
+- Hai sửa đổi (tuỳ chọn, mặc định tắt): **F jump trong giải mã tham lam** (thử mọi trạm, rồi cho truck chạy tới trạm gần khách forced trước khi phóng) và **phạt khả năng bay trong `tw_insert`** (phạt mỗi khách forced bị đẩy vào vị trí drone không tới được, kiểm tra theo đúng quy tắc của bộ giải mã). Trên quần thể ban đầu: C202_B 3/10 → 10/10 khả thi; vi phạm pin gần như hết, nhưng với phạt 1e5 độ trễ ban đầu tăng (C102_B 9/10 → 0/10). Đang đo bằng vòng tìm kiếm đầy đủ (`results/dev3/`).

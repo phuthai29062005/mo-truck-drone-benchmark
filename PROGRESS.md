@@ -36,6 +36,10 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 - v1 (`results/v1/`): 23 thắng / 1 hòa / 0 thua với mỗi baseline. Validator: 0 lỗi.
 - v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi. `results/summary.md` hiện là bản v2.
 
+### Dọn code (nhánh `prism-clean`, worktree ở scratchpad; merge sau khi v3 chạy xong vì runner nạp lại code cho mỗi job)
+- Mặc định của `PrismHGS` = cấu hình cuối (v3). Bỏ các tuỳ chọn đã đo và loại: polish lời giải vào archive, cổng "battery", polish cuối, cột Route DP trong ε-SP (code của chúng còn trong lịch sử git, commit `b178d5b` trở về trước).
+- Kiểm tra: cùng tuỳ chọn, cùng ngân sách 2500–4000 lần giải mã, archive trùng khớp hoàn toàn với code cũ trên R101_A, C101_B, RC201_B, R101_B; mặc định mới cho đúng kết quả của cấu hình v3. 41 test pass.
+
 ### Việc tiếp theo
 1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
 2. Route DP (decoder Pareto theo nhãn) thay `build_route` tham lam; kiểm tra khớp simulator.
@@ -80,7 +84,7 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 | Drone không tốn năng lượng khi chờ ready time và khi phục vụ 1.5 phút | Ngầm giả định drone hạ cánh ở khách. FlyCart 30 có cả chế độ hạ cánh và thả bằng tời (lơ lửng). Chưa có nguồn quyết định chế độ nào. | Giữ, ghi là giả định cần kiểm chứng |
 | Cửa sổ mềm, trễ lúc bắt đầu phục vụ | Đúng định nghĩa Solomon. Tính lúc hoàn thành thì 5/9 file C1 vô nghiệm. | Giữ |
 | Tốc độ truck 30 km/h, Euclid | Bằng tốc độ ngầm của Solomon; detour 1.0 do người dùng chốt ngày 09/11. | Giữ |
-| Không ép giờ đóng cửa depot (horizon) | Solomon VRPTW có giờ đóng depot. Ở đây chỉ mô tả, không ràng buộc; makespan vẫn bị tối thiểu hóa nên ít ảnh hưởng. | Giữ, sẽ báo cáo số lời giải vượt horizon |
+| Không ép giờ đóng cửa depot (horizon) | Solomon VRPTW có giờ đóng depot. Ở đây chỉ mô tả, không ràng buộc. Đo trên bộ chính (v2 + baseline): PRISM-HGS 8 điểm Pareto về depot muộn 0.8–20.3 phút (R101_B, RC101_A/B, RC105_B), baseline 13 điểm muộn 0.4–8.6 phút; đều ở họ R1/RC1 (horizon 230/240) và ở đầu ít năng lượng của front. | **Câu hỏi cho người dùng:** có ép giờ đóng depot thành ràng buộc cứng không? Không tự sửa vì đổi định nghĩa bài toán. |
 | f2 cộng kWh diesel với kWh điện | Đã ghi trong spec. Là lựa chọn mô hình, không sai số liệu. | Giữ |
 | Thời gian phục vụ C = 90 phút | Số của Solomon, không phải số liệu cứu trợ. | Giữ |
 

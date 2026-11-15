@@ -28,13 +28,14 @@ _(bản nháp lúc 00:25; sẽ cập nhật cuối phiên)_
 - [x] `scripts/summarize.py` (bảng, Wilcoxon, hình), `scripts/quick_compare.py` (so nhanh khi phát triển).
 
 ### Đang làm
-- Baseline v1 sắp xong (`logs/baselines_v1.log`). Sau đó chạy PRISM-HGS v1 (`config/experiment.json`, DP có cổng).
+- Ablation bản cuối (`results/ablation/`, `logs/ablation.log`, 10 instance ngoài bộ chính × 3 seed × 30 s).
 - Thí nghiệm rộng 112 instance × 5 seed × 30 s: baseline đang chạy (`results/all112/`, `logs/baselines_all112.log`, 1680 job, ~2h20, bắt đầu 00:35). PRISM-HGS bản cuối chạy sau.
 - Vòng 2 (`results/dev4/`): chọn cá thể theo năng lượng, cột Route DP trong ε-SP, quần thể 50; trên C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B.
 
 ### Kết quả bộ chính
 - v1 (`results/v1/`): 23 thắng / 1 hòa / 0 thua với mỗi baseline. Validator: 0 lỗi.
-- v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi. `results/summary.md` hiện là bản v2.
+- v2 (`results/v2/`, baseline dùng lại từ v1 qua `results/v2cmp/`): **24 thắng / 0 hòa / 0 thua** với mỗi baseline; khả thi 120/120; v2 so với v1: 2 thắng (C201_B, R105_B), 22 hòa, 0 thua. Validator: 0 lỗi.
+- **v3 = bản cuối** (`results/v3/`, `results/v3cmp/`, tag `best-v3`): 24/0/0 với mỗi baseline; khả thi 120/120; HV trung bình 1.120 so với 0.314 / 0.317 / 0.248. v3 so với v2: 1 thắng (C105_B), 22 hòa, 1 thua (RC101_A); so với v1: 3 thắng, 19 hòa, 2 thua (R101_B, RC101_A). HV chỉ giữa các phiên bản PRISM: v1 0.864, v2 0.896, v3 0.914. Nghĩa là cải tiến của vòng 2 trên bộ chính nhỏ, gần như trong nhiễu. Validator: 0 lỗi (1448 lời giải). `results/summary.md` = bản v3.
 
 ### Dọn code (nhánh `prism-clean`, worktree ở scratchpad; merge sau khi v3 chạy xong vì runner nạp lại code cho mỗi job)
 - Mặc định của `PrismHGS` = cấu hình cuối (v3). Bỏ các tuỳ chọn đã đo và loại: polish lời giải vào archive, cổng "battery", polish cuối, cột Route DP trong ε-SP (code của chúng còn trong lịch sử git, commit `b178d5b` trở về trước).

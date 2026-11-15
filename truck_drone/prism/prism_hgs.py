@@ -1,25 +1,50 @@
-"""PRISM-HGS main loop."""
+"""PRISM-HGS main loop (see docs/algorithm.md).
+
+Each step is one of three moves on a parent drawn from the population:
+  ALNS (20%)  ruin and recreate with a time-window aware insertion;
+  Gap  (10%)  ruin and recreate an endpoint of the largest gap in the archive;
+  HGS  (70%)  optional SREX crossover, then one route mutation.
+Every child is decoded (greedy plan, then Route DP if that plan is feasible)
+and offered to the Pareto archive. Every `sp_every` steps an epsilon-
+constrained set-partitioning master recombines archive routes.
+
+The defaults are the final configuration used in the experiments. The
+switches route_dp, dp_gate, jump, reach_penalty and dp_pick exist so the
+contribution of each part can be measured (ablation).
+"""
 
 import random
 import time
 
+from .alns import random_removal, related_removal, tw_insert
 from .archive import ParetoArchive
-from .alns import random_removal, tw_insert, related_removal
 from .decoder import Decoder, FrontDecoder
 from .master import RoutePool
-from .operators import OperatorSelector, crossover, mutate_routes, srex
+from .operators import OperatorSelector, mutate_routes, srex
 from .population import Population
 
 RANDOM = 0
 RELATED = 1
+SNAPSHOT_SECONDS = 5.0
+
 
 class PrismHGS:
     def __init__(self, problem, seed, generations=3000, pop_size=100, crossover_rate=0.3,
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
-                 time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random", dp_polish=False,
-                 dp_gate=False, final_polish=0.0, sp_dp=False,
-                 jump=False, reach_penalty=0.0):
+                 time_limit=None, max_evaluations=None,
+                 route_dp=True, dp_gate=True, dp_pick="energy",
+                 jump=True, reach_penalty=100000.0):
+        """generations x pop_size caps the number of steps; time_limit (s) and
+        max_evaluations (decodes) stop earlier when given.
+
+        route_dp: decode with Route DP + Outer Split (else greedy only).
+        dp_gate: run the DP only when the greedy plan is feasible.
+        dp_pick: which solution of the combined DP front enters the population
+                 ("energy", "makespan" or "random").
+        jump, reach_penalty: handling of drone-only customers (variant B) in the
+                 greedy decoder and in the insertion repair.
+        """
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
@@ -29,49 +54,42 @@ class PrismHGS:
             self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick, gate=dp_gate, jump=jump)
         else:
             self.decoder = Decoder(problem, jump)
-        # Polish: the loop decodes greedily; Route DP re-plans archive entrants only.
-        self.polisher = FrontDecoder(problem, self.rng, pick="energy") if dp_polish else None
         self.archive = ParetoArchive()
         self.selector = OperatorSelector(3)
         self.ids = list(problem.ids)
-        
+
         self.alns_rate = alns_rate
         self.alns_min = alns_min
         self.alns_max = alns_max
         self.alns_weight = alns_weight
         self.reach_penalty = reach_penalty
         self.destroy = OperatorSelector(2)
-        
         self.gap_rate = gap_rate
 
         self.sp_every = sp_every
         self.sp_time = sp_time
-        self.sp_dp = sp_dp
-        if sp_dp:
-            from .route_dp import RouteDP
-            self.pool = RoutePool(problem, self.decoder, dp=RouteDP(problem, n_sites=2, cap=8))
-        else:
-            self.pool = RoutePool(problem, self.decoder)
+        self.pool = RoutePool(problem, self.decoder)
 
-        # Budget: stop at whichever comes first (None = no limit).
         self.time_limit = time_limit
         self.max_evaluations = max_evaluations
-        self.history = []    # (seconds, steps, archive objectives) snapshots
-        # Share of the time budget kept for a final, stronger Route DP pass on the archive.
-        self.final_polish = final_polish
+        self.history = []    # (seconds, steps, archive objectives) every SNAPSHOT_SECONDS
+        self.steps = 0
+
+    # ---- budget and bookkeeping ----
 
     def out_of_budget(self, steps, started):
-        limit = self.time_limit
-        if limit is not None and self.final_polish > 0:
-            limit = limit * (1 - self.final_polish)
-        if limit is not None and time.perf_counter() - started >= limit:
+        if self.time_limit is not None and time.perf_counter() - started >= self.time_limit:
             return True
         if self.max_evaluations is not None and steps >= self.max_evaluations:
             return True
         return False
 
+    def snapshot(self, steps, started):
+        points = sorted(m.objectives for m in self.archive.members)
+        self.history.append((time.perf_counter() - started, steps, points))
+
     def offer(self, individual):
-        """Add a decoded child to the archive, plus its Route DP siblings."""
+        """Add a decoded child to the archive, plus the rest of its Route DP front."""
         accepted = self.archive.add(individual)
         if accepted:
             self.pool.add(individual)
@@ -79,21 +97,12 @@ class PrismHGS:
             for sibling in self.decoder.extras(self.archive):
                 if self.archive.add(sibling):
                     accepted = True
-        if accepted and self.polisher is not None:
-            self.polish(individual)
         return accepted
 
-    def polish(self, individual):
-        """Re-plan the routes of an archive entrant with Route DP; offer the whole front."""
-        best = self.polisher.decode_routes(individual.routes)
-        candidates = [best] + self.polisher.extras(self.archive)
-        for candidate in candidates:
-            if self.archive.add(candidate):
-                self.pool.add(candidate)
+    def copy_routes(self, routes):
+        return [route.copy() for route in routes]
 
-    def snapshot(self, steps, started):
-        points = sorted(m.objectives for m in self.archive.members)
-        self.history.append((time.perf_counter() - started, steps, points))
+    # ---- main loop ----
 
     def run(self):
         started = time.perf_counter()
@@ -107,53 +116,37 @@ class PrismHGS:
         for generation in range(self.generations):
             for child in range(self.pop_size):
                 if self.out_of_budget(steps, started):
-                    self.steps = steps
-                    self.finish(started)
-                    self.snapshot(steps, started)
-                    return self.archive
+                    return self.stop(steps, started)
                 if time.perf_counter() - started >= next_snapshot:
                     self.snapshot(steps, started)
-                    next_snapshot += 5.0
+                    next_snapshot += SNAPSHOT_SECONDS
                 r = self.rng.random()
                 if r < self.alns_rate:
                     self.alns_step(population)
                 elif r < self.alns_rate + self.gap_rate and len(self.archive) > 0:
                     self.gap_step()
                 else:
-                    self.step(population)
+                    self.hgs_step(population)
                 steps += 1
                 if self.sp_every > 0 and steps % self.sp_every == 0:
                     self.sp_step()
+        return self.stop(steps, started)
 
+    def stop(self, steps, started):
         self.steps = steps
-        self.finish(started)
         self.snapshot(steps, started)
         return self.archive
 
-    def finish(self, started):
-        """Final pass: re-plan every archive member with a stronger Route DP, within the budget."""
-        if self.final_polish <= 0:
-            return
-        polisher = FrontDecoder(self.problem, self.rng, pick="energy", n_sites=5, cap=32)
-        for member in sorted(self.archive.members, key=lambda m: m.objectives):
-            if self.time_limit is not None and time.perf_counter() - started >= self.time_limit:
-                break
-            best = polisher.decode_routes(member.routes)
-            for candidate in [best] + polisher.extras(self.archive):
-                self.archive.add(candidate)
+    # ---- the three moves ----
 
-    def step(self, population):
+    def hgs_step(self, population):
         parent, loser = population.tournament()
-
         if self.rng.random() < self.crossover_rate:
             mate, ignored = population.tournament()
-            routes = srex(population.members[parent].routes,
-                          population.members[mate].routes,
+            routes = srex(population.members[parent].routes, population.members[mate].routes,
                           self.ids, self.problem.dist, self.rng)
         else:
-            routes = []
-            for route in population.members[parent].routes:
-                routes.append(route.copy())
+            routes = self.copy_routes(population.members[parent].routes)
 
         operator = self.selector.pick(self.rng)
         u = self.rng.choice(self.ids)
@@ -161,30 +154,30 @@ class PrismHGS:
         while v == u:
             v = self.rng.choice(self.ids)
         mutate_routes(routes, operator, u, v)
+
         offspring = self.decoder.decode_routes(routes)
-
-        accepted = self.offer(offspring)
-        self.selector.update(operator, accepted)
-
+        self.selector.update(operator, self.offer(offspring))
         if offspring.can_replace(population.members[loser]):
             population.replace(loser, offspring)
-            
 
     def alns_step(self, population):
         parent, loser = population.tournament()
-        routes = []
-        for route in population.members[parent].routes:
-            routes.append(route.copy())
-        
+        routes = self.copy_routes(population.members[parent].routes)
         destroy = self.ruin_recreate(routes)
 
         offspring = self.decoder.decode_routes(routes)
-        accepted = self.offer(offspring)
-        self.destroy.update(destroy, accepted)
-
+        self.destroy.update(destroy, self.offer(offspring))
         if offspring.can_replace(population.members[loser]):
             population.replace(loser, offspring)
-            
+
+    def gap_step(self):
+        start = self.rng.choice(self.archive.gap_ends())
+        routes = self.copy_routes(start.routes)
+        destroy = self.ruin_recreate(routes)
+
+        offspring = self.decoder.decode_routes(routes)
+        self.destroy.update(destroy, self.offer(offspring))
+
     def ruin_recreate(self, routes):
         q = self.rng.randint(self.alns_min, self.alns_max)
         destroy = self.destroy.pick(self.rng)
@@ -193,56 +186,19 @@ class PrismHGS:
         else:
             removed = related_removal(self.problem, routes, q, self.rng)
         tw_insert(self.problem, routes, removed, self.alns_weight, self.reach_penalty)
-        
         return destroy
-    
-    
-    def gap_step(self):
-        ends = self.archive.gap_ends()
-        start = self.rng.choice(ends)
-        routes = []
-        for route in start.routes:
-            routes.append(route.copy())
-        
-        destroy = self.ruin_recreate(routes)
 
-        offspring = self.decoder.decode_routes(routes)
-        accepted = self.offer(offspring)
-        self.destroy.update(destroy, accepted)
+    # ---- epsilon set-partitioning master ----
 
     def sp_step(self):
+        """Min-energy cover from the archive's routes under a makespan cap tau."""
         if len(self.archive) == 0:
             return
-        ends = []
-        for member in self.archive.members:
-            ends.append(member.objectives[0])
-        ends.sort()
-
-        taus = []
-        for k in range(len(ends)):
-            taus.append(ends[k])
-        for k in range(len(ends) - 1):
-            taus.append((ends[k] + ends[k + 1]) / 2)
+        ends = sorted(member.objectives[0] for member in self.archive.members)
+        taus = ends + [(a + b) / 2 for a, b in zip(ends, ends[1:])]
         tau = self.rng.choice(taus)
 
         routes = self.pool.solve(self.ids, tau, self.sp_time)
         if routes is None:
             return
-        if self.sp_dp:
-            child = self.build_planned(routes)
-        else:
-            child = self.decoder.decode_routes(routes)
-        self.offer(child)
-
-    def build_planned(self, chosen):
-        """An Individual from (route, plan) pairs picked by the master."""
-        from .individual import Individual
-        plans = []
-        blocks = []
-        for k, (route, (nodes, segments)) in enumerate(chosen):
-            plans.append({"pair_id": k + 1, "truck_route": list(nodes),
-                          "segments": [dict(seg) for seg in segments]})
-            blocks.append(route)
-        result = self.problem.simulate(plans, schedule=True)
-        tour = [i for block in blocks for i in block]
-        return Individual(tour, result, blocks)
+        self.offer(self.decoder.decode_routes(routes))

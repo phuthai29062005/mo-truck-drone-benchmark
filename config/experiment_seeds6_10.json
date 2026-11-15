@@ -1,0 +1,42 @@
+{
+  "label": "main-seeds6-10",
+  "comment": "Main set, extra seeds 6-10, 60 s, all four algorithms interleaved in one pool of 6 workers (final PRISM-HGS = defaults = v3).",
+  "instances": [
+    "C101_A",
+    "C101_B",
+    "C105_A",
+    "C105_B",
+    "C201_A",
+    "C201_B",
+    "C205_A",
+    "C205_B",
+    "R101_A",
+    "R101_B",
+    "R105_A",
+    "R105_B",
+    "R201_A",
+    "R201_B",
+    "R205_A",
+    "R205_B",
+    "RC101_A",
+    "RC101_B",
+    "RC105_A",
+    "RC105_B",
+    "RC201_A",
+    "RC201_B",
+    "RC205_A",
+    "RC205_B"
+  ],
+  "seeds": [
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "time_limit_seconds": 60,
+  "workers": 6,
+  "eps_L": 50.0,
+  "population_size": 100,
+  "prism_options": {}
+}

@@ -117,7 +117,9 @@ Phần lớn tham số đã được dò nguồn kỹ ở các phiên trước (
 | bỏ lai SREX | 0.967 | cao hơn, không mất khả thi |
 
 ### Vòng 3 — bỏ lai SREX?
-- Giả thuyết: với ngân sách thời gian, SREX tốn bước mà ít tạo con tốt (khớp ghi nhận cũ: lai OX/SREX không giúp ở lớp bài toán này). Đang xác nhận bằng seed 4–6 cùng 10 instance.
+- Giả thuyết: với ngân sách thời gian, SREX tốn bước mà ít tạo con tốt (khớp ghi nhận cũ: lai OX/SREX không giúp ở lớp bài toán này).
+- Xác nhận với seed 1–6 (cùng 10 instance): HV 0.852 (bỏ lai) so với 0.859 (đầy đủ); Wilcoxon theo instance 0 thắng / 10 hòa / 0 thua; Wilcoxon theo cặp trên trung bình từng instance p = 0.92. Lợi thế ở seed 1–3 là nhiễu. **Không đổi, giữ v3.**
+- **Dừng vòng cải tiến** (đã 4 vòng 0–3, và v3 vượt baseline rõ ràng trên bộ chính).
 
 ## Thay đổi mô hình
 

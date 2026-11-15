@@ -86,11 +86,14 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--workers", type=int, help="Default: the config's workers")
     parser.add_argument("--time", type=float, help="Override the per-run time budget (s)")
+    parser.add_argument("--prism-options", type=json.loads, help='JSON dict, e.g. \'{"route_dp": true}\'')
     args = parser.parse_args()
 
     config = json.load(open(args.config))
     if args.time is not None:
         config["time_limit_seconds"] = args.time
+    if args.prism_options is not None:
+        config["prism_options"] = args.prism_options
     names = args.instances or config["instances"]
     seeds = args.seeds or config["seeds"]
     workers = args.workers or config["workers"]

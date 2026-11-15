@@ -124,3 +124,67 @@ class Decoder:
         return Individual(tour, result, blocks)
     
                           
+
+
+class FrontDecoder(Decoder):
+    """Decoder that plans each route with Route DP and combines them with Outer Split.
+
+    `decode_routes` returns one Individual (picked from the combined front), and
+    keeps the rest of the combined front in `last_front` so the caller can offer
+    those solutions to the archive without re-running the DP.
+    """
+
+    def __init__(self, problem, rng, pick="random", n_sites=3, cap=16, outer_cap=64):
+        super().__init__(problem)
+        from .route_dp import OuterSplit, RouteDP
+        self.dp = RouteDP(problem, n_sites=n_sites, cap=cap)
+        self.outer = OuterSplit(problem.eps_L, cap=outer_cap)
+        self.rng = rng
+        self.pick = pick
+        self.last_front = []
+
+    def evaluate(self, tour, blocks):
+        fronts = []
+        for block in blocks:
+            front = self.dp.front(block)
+            if not front:
+                # No battery-feasible plan within eps_L: fall back to the greedy plan
+                # so the solution is still evaluated (and penalised) by the simulator.
+                fronts = None
+                break
+            fronts.append(front)
+        if fronts is None:
+            self.last_front = []
+            return super().evaluate(tour, blocks)
+        combined = self.outer.combine(fronts)
+        if self.pick == "random":
+            chosen = self.rng.randrange(len(combined))
+        elif self.pick == "energy":
+            chosen = min(range(len(combined)), key=lambda k: combined[k][1])
+        else:
+            chosen = min(range(len(combined)), key=lambda k: combined[k][0])
+        self.last_front = [(c, fronts, tour, blocks) for k, c in enumerate(combined) if k != chosen]
+        return self.build(combined[chosen], fronts, tour, blocks)
+
+    def build(self, combination, fronts, tour, blocks):
+        picks = combination[3]
+        routes = []
+        for k, (front, pick) in enumerate(zip(fronts, picks)):
+            nodes, segments = front[pick][3]
+            routes.append({"pair_id": k + 1, "truck_route": list(nodes),
+                           "segments": [dict(s) for s in segments]})
+        result = self.problem.simulate(routes, schedule=True)
+        return Individual(tour, result, blocks)
+
+    def extras(self, archive):
+        """Individuals of the last combined front that the archive would accept."""
+        found = []
+        for combination, fronts, tour, blocks in self.last_front:
+            T, E = combination[0], combination[1]
+            if combination[2] > self.problem.eps_L:
+                continue
+            if any(m.objectives[0] <= T and m.objectives[1] <= E for m in archive.members):
+                continue
+            found.append(self.build(combination, fronts, tour, blocks))
+        self.last_front = []
+        return found

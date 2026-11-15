@@ -5,7 +5,7 @@ import time
 
 from .archive import ParetoArchive
 from .alns import random_removal, tw_insert, related_removal
-from .decoder import Decoder
+from .decoder import Decoder, FrontDecoder
 from .master import RoutePool
 from .operators import OperatorSelector, crossover, mutate_routes, srex
 from .population import Population
@@ -17,13 +17,16 @@ class PrismHGS:
     def __init__(self, problem, seed, generations=3000, pop_size=100, crossover_rate=0.3,
                  alns_rate=0.2, alns_min=5, alns_max=15, alns_weight=10.0,
                  gap_rate=0.1, sp_every=1000, sp_time=2.0,
-                 time_limit=None, max_evaluations=None):
+                 time_limit=None, max_evaluations=None, route_dp=False, dp_pick="random"):
         self.problem = problem
         self.generations = generations
         self.pop_size = pop_size
         self.crossover_rate = crossover_rate
         self.rng = random.Random(seed)
-        self.decoder = Decoder(problem)
+        if route_dp:
+            self.decoder = FrontDecoder(problem, self.rng, pick=dp_pick)
+        else:
+            self.decoder = Decoder(problem)
         self.archive = ParetoArchive()
         self.selector = OperatorSelector(3)
         self.ids = list(problem.ids)
@@ -51,6 +54,17 @@ class PrismHGS:
         if self.max_evaluations is not None and steps >= self.max_evaluations:
             return True
         return False
+
+    def offer(self, individual):
+        """Add a decoded child to the archive, plus its Route DP siblings."""
+        accepted = self.archive.add(individual)
+        if accepted:
+            self.pool.add(individual)
+        if isinstance(self.decoder, FrontDecoder):
+            for sibling in self.decoder.extras(self.archive):
+                if self.archive.add(sibling):
+                    accepted = True
+        return accepted
 
     def snapshot(self, steps, started):
         points = sorted(m.objectives for m in self.archive.members)
@@ -110,9 +124,7 @@ class PrismHGS:
         mutate_routes(routes, operator, u, v)
         offspring = self.decoder.decode_routes(routes)
 
-        accepted = self.archive.add(offspring)
-        if accepted:
-            self.pool.add(offspring)
+        accepted = self.offer(offspring)
         self.selector.update(operator, accepted)
 
         if offspring.can_replace(population.members[loser]):
@@ -128,9 +140,7 @@ class PrismHGS:
         destroy = self.ruin_recreate(routes)
 
         offspring = self.decoder.decode_routes(routes)
-        accepted = self.archive.add(offspring)
-        if accepted:
-            self.pool.add(offspring)
+        accepted = self.offer(offspring)
         self.destroy.update(destroy, accepted)
 
         if offspring.can_replace(population.members[loser]):
@@ -158,9 +168,7 @@ class PrismHGS:
         destroy = self.ruin_recreate(routes)
 
         offspring = self.decoder.decode_routes(routes)
-        accepted = self.archive.add(offspring)
-        if accepted:
-            self.pool.add(offspring)
+        accepted = self.offer(offspring)
         self.destroy.update(destroy, accepted)
 
     def sp_step(self):
@@ -182,4 +190,4 @@ class PrismHGS:
         if routes is None:
             return
         child = self.decoder.decode_routes(routes)
-        self.archive.add(child)
+        self.offer(child)

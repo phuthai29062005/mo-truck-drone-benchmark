@@ -24,7 +24,8 @@ _(sẽ viết lúc cuối phiên)_
 
 ### Đang làm
 - Baseline v1 sắp xong (`logs/baselines_v1.log`). Sau đó chạy PRISM-HGS v1 (`config/experiment.json`, DP có cổng).
-- Vòng 1: F jump + phạt khả năng bay trên instance B ngoài bộ chính (`results/dev3/`, `logs/dev_r3.log`).
+- PRISM-HGS v2 trên bộ chính (`results/v2/`, `logs/prism_v2.log`), tự chạy sau v1.
+- Vòng 2 (`results/dev4/`): chọn cá thể theo năng lượng, cột Route DP trong ε-SP, quần thể 50; trên C103_A, R103_A, RC103_A, C204_A, R204_A, RC204_A, C102_B, R102_B.
 
 ### Việc tiếp theo
 1. Unit test: khả thi lời giải, hàm mục tiêu, dominance, HV / IGD+ / epsilon / spacing.
@@ -110,4 +111,14 @@ Thí nghiệm phát triển: R101_A, R101_B, C101_B, RC201_B, C201_B, R201_A; se
 - **Polish cuối 5% ngân sách** (Route DP k_F = 5, S = 32 trên archive): HV trung bình 0.932 so với 0.921 (C102_B −0.12, C202_B +0.17). Trong nhiễu, không dùng.
 - **Cổng "battery"** (chạy DP cả khi vi phạm duy nhất của bản tham lam là pin): 0.825 so với 0.925 (C102_B 0.29 so với 1.04). Bỏ. (Một lần chạy chẩn đoán vô tình chạy trên C201_B/RC201_B/C201_A do script cũ; cũng kém hơn: 0.374 so với 0.714. Không dùng để chọn.)
 - **Chẩn đoán C201_B:** mọi cá thể ban đầu thiếu pin. `nearest_flex(nguồn, khách)` xếp theo dist(nguồn,f)+dist(khách,f) nên chọn chính trạm truck đang đứng → bay khứ hồi 52 đơn vị trong khi pin dùng được ~30; khách 97 không tới được từ bất kỳ trạm nào (năng lượng tối thiểu 1.154 > 0.8), chỉ phóng được từ một khách ở gần. `tw_insert` không biết điều này.
-- Hai sửa đổi (tuỳ chọn, mặc định tắt): **F jump trong giải mã tham lam** (thử mọi trạm, rồi cho truck chạy tới trạm gần khách forced trước khi phóng) và **phạt khả năng bay trong `tw_insert`** (phạt mỗi khách forced bị đẩy vào vị trí drone không tới được, kiểm tra theo đúng quy tắc của bộ giải mã). Trên quần thể ban đầu: C202_B 3/10 → 10/10 khả thi; vi phạm pin gần như hết, nhưng với phạt 1e5 độ trễ ban đầu tăng (C102_B 9/10 → 0/10). Đang đo bằng vòng tìm kiếm đầy đủ (`results/dev3/`).
+- Hai sửa đổi (tuỳ chọn, mặc định tắt): **F jump trong giải mã tham lam** (thử mọi trạm, rồi cho truck chạy tới trạm gần khách forced trước khi phóng) và **phạt khả năng bay trong `tw_insert`** (phạt mỗi khách forced bị đẩy vào vị trí drone không tới được, kiểm tra theo đúng quy tắc của bộ giải mã). Trên quần thể ban đầu: C202_B 3/10 → 10/10 khả thi; vi phạm pin gần như hết, nhưng với phạt 1e5 độ trễ ban đầu tăng (C102_B 9/10 → 0/10). Đo bằng vòng tìm kiếm đầy đủ trên 7 instance B ngoài bộ chính (C102_B, R102_B, RC102_B, C202_B, RC202_B, R202_B, C203_B), seed 1–4, 30 s (`results/dev3/`):
+
+| Cấu hình | HV trung bình | R202_B khả thi |
+|---|---|---|
+| v1 | 0.781 | 2/4 |
+| + jump | 0.768 (seed 1–2) | 1/2 |
+| + jump + phạt 1000 | 0.859 | 2/4 |
+| **+ jump + phạt 1e5** | **0.871** | **4/4** |
+
+  Thắng rõ ở C102_B (0.39 → 0.71/0.92), R102_B, R202_B; thua ở RC202_B (0.89 → 0.71) và C203_B (1.11 → 0.95). 4 seed chưa đủ để kiểm định từng instance.
+- **Chọn v2 = v1 + jump + phạt 1e5** (`best-v2`, `config/experiment_v2.json`). Trên biến thể A không có khách forced nên v2 chạy giống hệt v1 (cùng luồng ngẫu nhiên); khác biệt chỉ đến từ số bước làm được trong 60 s.

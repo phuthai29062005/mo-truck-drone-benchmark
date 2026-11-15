@@ -8,7 +8,7 @@ f = open("instances/C101_A.json")
 instance = json.load(f)
 f.close()
 
-problem = model.Problem(instance, 12, 50.0)
+problem = model.Problem(instance)    # fleet_size from the instance (25)
 algorithm = PrismHGS(problem, seed=42)
 archive = algorithm.run()
 

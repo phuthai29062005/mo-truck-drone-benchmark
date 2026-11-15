@@ -37,6 +37,7 @@ def load(folder):
         front = [(p["makespan"], p["energy"]) for p in data["pareto_front"]]
         runs[data["instance"]][data["algorithm"]].append(dict(
             seed=data["seed"], front=front, runtime=data.get("runtime_seconds", math.nan),
+            history=data.get("history", []),
             evaluations=data.get("n_evaluations", 0),
             over_horizon=sum(p["makespan"] > HORIZON.get(data["instance"], math.inf) for p in data["pareto_front"])))
     return runs
@@ -266,6 +267,46 @@ def main():
             rel = target.relative_to(args.out.parent) if args.out.parent in target.parents else target
             lines.append(f"![{name}]({rel})")
             lines.append("")
+
+    if args.figures and args.plot and any(r["history"] for n in args.plot if n in runs
+                                          for r in runs[n].get(PROPOSED, [])):
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(figsize=(6, 4))
+        for name in args.plot:
+            if name not in runs or not references.get(name):
+                continue
+            every = [p for rs in runs[name].values() for r in rs for p in r["front"]]
+            lo = [min(p[m] for p in references[name]) for m in range(2)]
+            worst = [max(max(p[m] for p in every) - lo[m], 1e-9) for m in range(2)]
+            curves = []
+            for r in runs[name].get(PROPOSED, []):
+                curve = [(h["seconds"], hypervolume_2d([[(p[m] - lo[m]) / worst[m] for m in range(2)]
+                                                         for p in h["points"]], [1.1, 1.1]) if h["points"] else 0.0)
+                         for h in r["history"]]
+                curves.append(curve)
+            if curves:
+                grid = [5 * k for k in range(13)]
+                mean = []
+                for t in grid:
+                    values = []
+                    for curve in curves:
+                        past = [v for s, v in curve if s <= t + 1e-6]
+                        values.append(past[-1] if past else 0.0)
+                    mean.append(statistics.mean(values))
+                ax.plot(grid, mean, marker=".", label=name)
+        ax.set_xlabel("thời gian (s)")
+        ax.set_ylabel("HV của archive PRISM-HGS (trung bình seed)")
+        ax.legend(fontsize=7)
+        fig.tight_layout()
+        target = args.figures / "convergence_prism.png"
+        fig.savefig(target, dpi=130)
+        plt.close(fig)
+        rel = target.relative_to(args.out.parent) if args.out.parent in target.parents else target
+        lines += ["## Hội tụ của PRISM-HGS", "",
+                  "HV (cùng chuẩn hóa như bảng trên) của archive theo thời gian, trung bình các seed. Baseline không ghi lịch sử nên không có trong hình.", "",
+                  f"![hội tụ]({rel})", ""]
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(lines))

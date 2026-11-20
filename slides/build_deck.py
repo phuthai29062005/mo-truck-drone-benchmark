@@ -8,6 +8,8 @@ All numbers come from results/summary.md, results/summary_all112_v4.md and PROGR
 """
 import re
 
+from PIL import Image
+
 from lxml import etree
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
@@ -32,6 +34,7 @@ WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 LINE = RGBColor(0xC9, 0xD2, 0xDE)
 BASE_COLORS = [RGBColor(0x7F, 0x8F, 0xA6), RGBColor(0xA9, 0xB7, 0xC9), RGBColor(0xD0, 0xD7, 0xE1)]
 FONT = "Arial"
+MONO = "Courier New"
 
 prs = Presentation(TEMPLATE)
 LAYOUTS = {l.part.partname: l for m in prs.slide_masters for l in m.slide_layouts}
@@ -43,9 +46,9 @@ def layout(n):
 
 # ---------------------------------------------------------------- helpers
 
-def style_run(run, size, color=INK, bold=False, italic=False):
+def style_run(run, size, color=INK, bold=False, italic=False, font=None):
     f = run.font
-    f.name = FONT
+    f.name = font or FONT
     f.size = Pt(size)
     f.bold = bold
     f.italic = italic
@@ -78,7 +81,8 @@ def fill_frame(tf, paras, size=16, color=INK, align=PP_ALIGN.LEFT, space=6, anch
                 r = p.add_run()
                 r.text = piece
                 style_run(r, opt.get("size", item.get("size", size)), opt.get("color", item.get("color", color)),
-                          opt.get("bold", item.get("bold", False)), opt.get("italic", item.get("italic", False)))
+                          opt.get("bold", item.get("bold", False)), opt.get("italic", item.get("italic", False)),
+                          opt.get("font", item.get("font")))
                 if shift:
                     r._r.get_or_add_rPr().set("baseline", shift)
         if item.get("bullet"):
@@ -177,9 +181,11 @@ def picture(slide, path, x, y, w=None, h=None):
     return slide.shapes.add_picture(path, Inches(x), Inches(y), **kw)
 
 
-def table(slide, x, y, w, rows, col_w, size=13, head_size=14, row_h=0.42, bold_first_col=False, highlight=None):
+def table(slide, x, y, w, rows, col_w, size=13, head_size=14, row_h=0.42, bold_first_col=False, highlight=None,
+          head_h=None):
     nr, nc = len(rows), len(rows[0])
-    shp = slide.shapes.add_table(nr, nc, Inches(x), Inches(y), Inches(w), Inches(row_h * nr))
+    head_h = head_h or row_h
+    shp = slide.shapes.add_table(nr, nc, Inches(x), Inches(y), Inches(w), Inches(head_h + row_h * (nr - 1)))
     tbl = shp.table
     tblPr = tbl._tbl.tblPr
     for child in list(tblPr):
@@ -188,7 +194,7 @@ def table(slide, x, y, w, rows, col_w, size=13, head_size=14, row_h=0.42, bold_f
     for j, cw in enumerate(col_w):
         tbl.columns[j].width = Inches(cw)
     for i in range(nr):
-        tbl.rows[i].height = Inches(row_h)
+        tbl.rows[i].height = Inches(head_h if i == 0 else row_h)
         for j in range(nc):
             cell = tbl.cell(i, j)
             cell.margin_left = cell.margin_right = Inches(0.08)
@@ -210,6 +216,44 @@ def table(slide, x, y, w, rows, col_w, size=13, head_size=14, row_h=0.42, bold_f
     return tbl
 
 
+KEYWORDS = re.compile(r"\b(for each|for|to|do|if|then|return|and|not|exists|in|is|of|by)\b")
+
+
+def code(slide, x, y, w, h, lines, size=13):
+    """Pseudocode box: keywords bold navy, '// comments' grey italic, header line bold red."""
+    box(slide, x, y, w, h, fill=TINT)
+    paras = []
+    for ln in lines:
+        body, sep, comment = ln.partition("//")
+        body = body.replace(" ", "\u00a0")
+        if ln.startswith("Algorithm"):
+            runs = [(body, {"bold": True, "color": RED})]
+        else:
+            runs = []
+            for piece in KEYWORDS.split(body.replace("\u00a0", " ")):
+                if not piece:
+                    continue
+                opt = {"bold": True, "color": NAVY} if KEYWORDS.fullmatch(piece) else {}
+                runs.append((piece.replace(" ", "\u00a0"), opt))
+        if sep:
+            runs.append(("//" + comment.replace(" ", "\u00a0"), {"color": MUTED, "italic": True}))
+        if not runs:
+            runs = [("\u00a0", {})]
+        paras.append({"runs": runs, "size": size, "font": MONO, "space": 1})
+    text(slide, x + 0.15, y + 0.1, w - 0.3, h - 0.2, paras)
+
+
+def eqpic(slide, name, x, y, scale=0.75, center_w=None):
+    """Formula image rendered at 300 dpi by make_figures2.py; placed at its natural size times scale."""
+    path = "slides/figs/%s.png" % name
+    pw, ph = Image.open(path).size
+    wi, hi = pw / 300 * scale, ph / 300 * scale
+    if center_w:
+        x = x + (center_w - wi) / 2
+    slide.shapes.add_picture(path, Inches(x), Inches(y), Inches(wi), Inches(hi))
+    return wi, hi
+
+
 def divider(num, head, sub):
     s = prs.slides.add_slide(layout(61))
     text(s, 5.2, 1.85, 7.6, 1.1, [{"text": num, "size": 66, "bold": True, "color": RED, "space": 0}])
@@ -228,16 +272,19 @@ prs.slides[2].part.partname = PackURI("/ppt/slides/slide900.xml")
 
 # Slide 2: title
 s = prs.slides[1]
-text(s, 0.75, 1.75, 7.0, 0.9, [{"text": "PRISM-HGS", "size": 44, "bold": True, "color": NAVY, "space": 0}])
-text(s, 0.75, 2.65, 6.9, 1.9, [{"text": "Thuật toán tiến hoá lai cho bài toán định tuyến phối hợp xe tải – drone "
-                                       "hai mục tiêu (makespan, năng lượng) trong giao hàng cứu trợ khẩn cấp",
-                               "size": 22, "color": NAVY, "space": 0}])
-text(s, 0.75, 4.55, 6.9, 1.4, [
-    {"text": "Học phần: Tính toán tiến hoá", "size": 16, "color": INK, "space": 4},
-    {"text": "Sinh viên: Nguyễn Văn Phú Thái — MSSV 20235214", "size": 16, "color": INK, "space": 4},
-    {"text": "Hà Nội, 11/2026", "size": 16, "color": MUTED, "space": 0},
-])
-notes(s, "Giới thiệu đề tài: thuật toán PRISM-HGS cho bài toán xe tải – drone hai mục tiêu.")
+text(s, 0.75, 1.5, 7.0, 0.9, [{"text": "PRISM-HGS", "size": 44, "bold": True, "color": NAVY, "space": 0}])
+text(s, 0.75, 2.38, 6.6, 1.5, [{"text": "Thuật toán tiến hoá lai cho bài toán định tuyến xe tải – drone hai mục tiêu "
+                                       "(makespan, năng lượng) trong giao hàng cứu trợ",
+                               "size": 20, "color": NAVY, "space": 0}])
+text(s, 0.75, 3.85, 6.6, 0.4, [{"text": "Học phần: Tính toán tiến hoá  ·  Hà Nội, 11/2026", "size": 15,
+                               "color": MUTED, "space": 0}])
+text(s, 0.75, 4.3, 4.0, 0.4, [{"text": "Nhóm thực hiện", "size": 16, "bold": True, "color": RED, "space": 0}])
+members = [("Nguyễn Văn Phú Thái", "20235214"), ("Nguyễn Đức Quý", "20235207"),
+           ("Đào Kiều Thịnh Quang", "20235202"), ("Nguyễn Ngọc Lê Minh", "20235162"),
+           ("Trần Đình Tùng", "20235240")]
+text(s, 0.75, 4.68, 2.9, 1.8, [{"text": n, "size": 15, "color": INK, "space": 3} for n, _ in members])
+text(s, 3.6, 4.68, 1.3, 1.8, [{"text": m, "size": 15, "color": MUTED, "space": 3} for _, m in members])
+notes(s, "Giới thiệu đề tài và các thành viên nhóm.")
 
 # ---------------------------------------------------------------- agenda
 s = content("Nội dung")
@@ -252,112 +299,124 @@ for k, it in enumerate(items):
 notes(s, "Bảy phần, theo đúng trình tự: vấn đề → nghiên cứu liên quan → bài toán → đề xuất → thử nghiệm → kết quả → bình luận.")
 
 # ================================================================ 01
-divider("01", "Giới thiệu vấn đề nghiên cứu", "Vì sao cứu trợ khẩn cấp cần xe tải và drone phối hợp")
+divider("01", "Giới thiệu vấn đề nghiên cứu", "Giao hàng cứu trợ khi đường bộ bị cắt")
 
-s = content("Bối cảnh: cứu trợ khẩn cấp cần phối hợp mặt đất – trên không")
-text(s, 0.5, 1.0, 6.3, 0.5, [{"text": "Hệ thống cứu trợ truyền thống có 4 hạn chế", "size": 19, "bold": True,
-                               "color": NAVY, "space": 0}])
-lim = [("Phản ứng chậm", "đường bộ khó vào vùng lõi thảm hoạ trong “thời gian vàng”"),
-       ("Độ phủ hạn chế", "địa hình phức tạp tạo ra các “điểm mù” cứu trợ"),
-       ("Phân bổ kém", "thiếu thông tin thời gian thực → cung cầu lệch nhau"),
-       ("Phối hợp lỗi thời", "luồng thông tin giữa các cơ quan kém, lãng phí nguồn lực")]
-for k, (h, b) in enumerate(lim):
-    y = 1.62 + k * 1.12
-    badge(s, 0.55, y + 0.05, 0.6, str(k + 1), fill=RED, size=16)
-    text(s, 1.35, y - 0.02, 5.4, 1.0, [{"text": h, "size": 16, "bold": True, "color": INK, "space": 2},
-                                        {"text": b, "size": 14, "color": MUTED, "space": 0}])
-card(s, 7.2, 1.05, 5.6, 1.55, "Xe tải", ["Tải lớn, chạy lâu; mang theo drone và sạc pin cho drone"])
-card(s, 7.2, 2.8, 5.6, 1.55, "Drone (UAV)", ["Nhanh, vượt địa hình, tới được vùng bị cô lập; tầm bay và pin hạn chế"])
-box(s, 7.2, 4.55, 5.6, 1.65, fill=REDTINT)
-text(s, 7.35, 4.65, 5.3, 1.5, [
-    {"text": "Bổ trợ nhau → xu hướng tất yếu", "size": 17, "bold": True, "color": RED, "space": 6},
-    {"text": "Xu hướng thuật toán: tối ưu lai (hybrid), nhiều UAV phối hợp, AI, thích ứng thời gian thực",
-     "size": 14, "color": INK, "space": 0}])
+s = content("Bối cảnh: giao hàng cứu trợ khi đường bộ bị cắt")
+text(s, 0.5, 1.1, 6.2, 5.1, [
+    {"runs": [("Xe tải ", {"bold": True, "color": NAVY}),
+              ("chở được nhiều hàng nhưng không vào được vùng bị cô lập khi đường bộ bị cắt", {})],
+     "bullet": True, "size": 18, "space": 16},
+    {"runs": [("Drone ", {"bold": True, "color": RED}),
+              ("bay qua được chỗ đường bị cắt, nhưng chỉ chở tối đa 30 kg và bay khoảng 18–29 phút "
+               "mỗi lần sạc (DJI FlyCart 30)", {})], "bullet": True, "size": 18, "space": 16},
+    {"runs": [("Kết hợp: ", {"bold": True, "color": NAVY}),
+              ("xe tải chở drone tới gần, drone cất cánh từ xe giao hàng rồi hạ xuống để xe đón và sạc tiếp", {})],
+     "bullet": True, "size": 18, "space": 16},
+    {"text": "Wang et al. (2025) tổng quan hướng phối hợp xe mặt đất – UAV trong ứng phó khẩn cấp; "
+             "bài này chọn bài toán định tuyến của hướng đó", "bullet": True, "size": 18, "space": 0},
+])
+picture(s, "slides/figs/concept.png", 6.95, 1.15, w=5.9)
 source(s, "Nguồn: Wang, Li, Yang, Peng. UAV–Ground Vehicle Collaborative Delivery in Emergency Response: "
-          "A Review of Key Technologies and Future Trends. Appl. Sci. 2025, 15, 9803 (mục 1.1).")
-notes(s, "Bài review của Wang và cộng sự (2025) chỉ ra 4 hạn chế của hệ thống cứu trợ truyền thống. "
-         "Xe tải và drone bổ trợ nhau: xe tải mạnh về tải và độ bền, drone mạnh về tốc độ và khả năng tiếp cận. "
-         "Review cũng nêu xu hướng dùng thuật toán tối ưu lai.")
+          "A Review of Key Technologies and Future Trends. Appl. Sci. 2025, 15, 9803. Thông số drone: DJI FlyCart 30.")
+notes(s, "Đi thẳng vào vấn đề: khi đường bộ bị cắt, xe tải không vào được, drone thì chở ít và pin ngắn. "
+         "Hình bên phải: xe tải chở drone, phóng drone tới khách ở vùng bị cô lập, rồi đón drone ở một điểm hạ "
+         "linh hoạt và sạc tiếp trên xe.")
 
-s = content("Vấn đề nghiên cứu: nhanh hay tiết kiệm năng lượng?")
-card(s, 0.5, 1.05, 3.9, 2.25, "f₁ — Makespan  ↓",
-     ["Thời điểm xe cuối cùng về depot (phút)", "Dùng nhiều xe và nhiều chuyến drone → nhanh hơn"])
-card(s, 4.75, 1.05, 3.9, 2.25, "f₂ — Năng lượng  ↓",
-     ["Diesel của xe tải + điện của drone (quy về số pin đầy)", "Ít xe, ít quãng đường → tiết kiệm hơn"])
-badge(s, 4.27, 1.83, 0.6, "⇄", fill=RED, size=18)
-text(s, 0.5, 3.55, 8.15, 0.45, [{"text": "Ràng buộc thực tế làm bài toán khó", "size": 18, "bold": True,
-                                  "color": NAVY, "space": 0}])
-text(s, 0.5, 4.0, 8.15, 2.3, [
-    {"text": "Pin drone hữu hạn, sạc từng phần trên xe tải; phải đồng bộ điểm phóng / thu hồi", "bullet": True, "size": 15},
-    {"text": "Điểm hạ linh hoạt: drone có thể hạ ở điểm không phải khách hàng", "bullet": True, "size": 15},
-    {"text": "Cửa sổ thời gian mềm: tổng thời gian trễ không vượt ngưỡng ε_{L}", "bullet": True, "size": 15},
-    {"text": "Có khách bị cắt đường bộ: chỉ drone phục vụ được", "bullet": True, "size": 15},
-])
-box(s, 9.0, 1.05, 3.85, 5.15, fill=NAVY)
+s = content("Vấn đề nghiên cứu")
+rows3 = [("Cho", "Depot, 100 khách (vị trí, nhu cầu, cửa sổ thời gian), M cặp xe tải – drone, 10 điểm hạ linh hoạt"),
+         ("Quyết định", "Route của từng xe tải · khách nào giao bằng drone · phóng và hạ drone ở đâu · "
+                        "sạc pin bao nhiêu ở mỗi điểm dừng"),
+         ("Mục tiêu", "Đồng thời giảm makespan (lúc xe cuối cùng về depot) và tổng năng lượng (diesel + điện)"),
+         ("Khó ở chỗ", "Hai mục tiêu mâu thuẫn: nhanh hơn cần nhiều xe, nhiều chuyến drone → tốn năng lượng hơn. "
+                       "Pin, đồng bộ xe – drone, cửa sổ thời gian và khách chỉ drone tới được ràng buộc lẫn nhau")]
+for k, (h, b) in enumerate(rows3):
+    y = 1.05 + k * 1.33
+    box(s, 0.5, y, 1.95, 1.15, fill=RED if k == 3 else NAVY)
+    text(s, 0.55, y, 1.85, 1.15, [{"text": h, "size": 18, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER,
+                                   "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+    box(s, 2.55, y, 6.1, 1.15, fill=REDTINT if k == 3 else TINT)
+    text(s, 2.7, y, 5.85, 1.15, [{"text": b, "size": 16, "color": INK, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+box(s, 9.0, 1.05, 3.85, 5.14, fill=NAVY)
 text(s, 9.2, 1.25, 3.45, 4.8, [
-    {"text": "Câu hỏi nghiên cứu", "size": 19, "bold": True, "color": WHITE, "space": 12},
-    {"text": "Thiết kế một thuật toán tiến hoá tìm tập Pareto (makespan, năng lượng) tốt hơn các MOEA chuẩn "
-             "NSGA-II, NSGA-III, MOEA/D khi có cùng thời gian chạy?", "size": 16, "color": WHITE, "space": 12},
-    {"text": "→ Đầu ra là cả một tập lời giải để người điều phối chọn theo tình huống.", "size": 14,
-     "color": RGBColor(0xCA, 0xDC, 0xFC), "space": 0},
+    {"text": "Câu hỏi nghiên cứu", "size": 20, "bold": True, "color": WHITE, "space": 14},
+    {"text": "Làm sao tìm được cả tập Pareto (makespan, năng lượng) tốt hơn NSGA-II, NSGA-III, MOEA/D "
+             "trong cùng thời gian chạy?", "size": 18, "color": WHITE, "space": 16},
+    {"text": "→ Người điều phối chọn một phương án trên tập đó theo tình huống: cần nhanh hay cần tiết kiệm.",
+     "size": 16, "color": RGBColor(0xCA, 0xDC, 0xFC), "space": 0},
 ])
-notes(s, "Hai mục tiêu mâu thuẫn: muốn nhanh thì dùng nhiều xe, nhiều chuyến drone, nhưng tốn năng lượng. "
-         "Vì vậy ta tìm cả mặt Pareto chứ không tìm một lời giải. Các ràng buộc pin, điểm hẹn, cửa sổ thời gian "
-         "và khách chỉ drone tới được làm việc giữ lời giải khả thi rất khó.")
+notes(s, "Bài toán: cho dữ liệu khách và đội xe, quyết định route, phương tiện, điểm phóng/hạ và lượng sạc. "
+         "Hai mục tiêu mâu thuẫn nên đầu ra là cả một tập Pareto.")
 
 s = content("Đóng góp của nghiên cứu")
-contrib = [("Bộ benchmark", "112 instance trên dữ liệu Solomon gốc; mọi tham số drone và xe tải có nguồn "
-                            "(DJI FlyCart 30, Zhen 2022, Stolaroff 2018, …)"),
-           ("Thuật toán PRISM-HGS", "Hybrid Genetic Search + Route DP + Outer Split + ε-set-partitioning; "
-                                    "mỗi tập route cho cả một front lời giải"),
-           ("Route DP", "Quy hoạch động theo nhãn chọn tối ưu xe tải / drone, điểm hạ và lượng sạc cho một "
-                        "route cố định; khớp simulator 100%"),
-           ("Đánh giá công bằng", "Cùng thời gian, cùng máy, 10 seed, Wilcoxon; validator độc lập chạy lại mọi "
-                                  "lời giải; không sửa code baseline")]
+contrib = [("Tách thứ tự khỏi cách phục vụ", "Cá thể chỉ là danh sách route. Mọi quyết định về drone (phương tiện, "
+                                              "điểm phóng / hạ, lượng sạc) do bộ giải mã tính"),
+           ("Route DP", "Quy hoạch động gán nhãn tìm mọi phương án không bị trội cho một route cố định; "
+                        "khớp simulator 100% (0 sai lệch / 1093 phương án)"),
+           ("Outer Split", "Ghép front của từng route thành front của cả lời giải: một tập route cho trung bình "
+                           "13 điểm Pareto (baseline 2.1–2.5)"),
+           ("Tìm kiếm có định hướng", "Trên archive Pareto: Gap lấp khe lớn nhất, Spread mở rộng đầu makespan, "
+                                      "ε-SP master ghép lại các route tốt")]
 for k, (h, b) in enumerate(contrib):
     x, y = 0.5 + (k % 2) * 6.25, 1.1 + (k // 2) * 2.6
-    box(s, x, y, 6.0, 2.35)
-    badge(s, x + 0.25, y + 0.3, 0.75, str(k + 1), fill=RED if k == 1 else NAVY, size=20)
+    box(s, x, y, 6.0, 2.35, fill=REDTINT if k == 0 else TINT)
+    badge(s, x + 0.25, y + 0.3, 0.75, str(k + 1), fill=RED if k == 0 else NAVY, size=20)
     text(s, x + 1.2, y + 0.22, 4.65, 2.05, [{"text": h, "size": 20, "bold": True, "color": NAVY, "space": 6},
                                            {"text": b, "size": 17, "color": INK, "space": 0}])
-notes(s, "Bốn đóng góp: bộ benchmark có tham số thật, thuật toán PRISM-HGS, bộ giải mã Route DP, "
-         "và quy trình đánh giá công bằng có kiểm chứng độc lập.")
+notes(s, "Bốn đóng góp về thuật toán. Quan trọng nhất là cách biểu diễn: tiến hoá chỉ tìm thứ tự khách, "
+         "còn phần khó (drone, pin, đồng bộ) được giải chính xác trong bộ giải mã Route DP và Outer Split.")
 
 # ================================================================ 02
-divider("02", "Các nghiên cứu liên quan", "Từ FSTSP tới bài toán nhiều xe, đa mục tiêu, có cửa sổ thời gian")
+divider("02", "Các nghiên cứu liên quan", "Điểm chung và khác biệt so với bài này")
 
-s = content("Dòng nghiên cứu định tuyến xe tải – drone")
-timeline = [("2015", "Murray & Chu", "FSTSP: mô hình MILP đầu tiên cho 1 xe tải + 1 drone"),
-            ("2019", "Sacramento et al.", "ALNS cho VRP với drone, nhiều xe tải, tới 100 khách"),
-            ("2020", "Murray & Raj", "mFSTSP: nhiều drone, đồng bộ phóng / thu hồi"),
-            ("2021", "Dukkanci et al.", "Năng lượng drone theo tốc độ bay (SOCP)"),
-            ("2022", "Salama & Srinivas", "Điểm phóng / thu hồi linh hoạt ngoài khách hàng"),
-            ("2022", "Lu et al.", "Đa mục tiêu cho cứu trợ nhân đạo (HMOEA)"),
-            ("2023", "Yin et al.", "Cửa sổ thời gian; branch-and-price-and-cut, gán nhãn hai chiều")]
-y0 = 3.62
-ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(0.5), Inches(y0), Inches(12.85), Inches(y0))
-ln.line.color.rgb = NAVY
-ln.line.width = Pt(2.5)
-for k, (yr, who, what) in enumerate(timeline):
-    cx = 1.85 + k * 1.6
-    badge(s, cx - 0.17, y0 - 0.17, 0.34, "", fill=RED if k % 2 else NAVY)
-    up = k % 2 == 0
-    ty = 1.0 if up else 3.95
-    text(s, cx - 1.3, ty, 2.6, 2.4, [
-        {"text": yr, "size": 22, "bold": True, "color": RED if k % 2 else NAVY, "align": PP_ALIGN.CENTER, "space": 2},
-        {"text": who, "size": 15, "bold": True, "color": INK, "align": PP_ALIGN.CENTER, "space": 4},
-        {"text": what, "size": 14, "color": MUTED, "align": PP_ALIGN.CENTER, "space": 0}],
-        anchor=MSO_ANCHOR.BOTTOM if up else MSO_ANCHOR.TOP)
-source(s, "Các công trình được tổng hợp trong Wang et al. 2025 (Appl. Sci. 15, 9803), tài liệu [10], [13], [19], [21], [22], [42], [46].")
-notes(s, "Từ FSTSP của Murray và Chu 2015, bài toán được mở rộng dần: nhiều xe, nhiều drone, năng lượng, "
-         "điểm hạ linh hoạt, đa mục tiêu và cửa sổ thời gian. Mỗi công trình xử lý một vài khía cạnh.")
+RW_HEAD = ["Công trình", "Bài toán và phương pháp", "Điểm chung với bài này", "Bài này khác ở"]
+rw1 = [RW_HEAD,
+       ["Murray & Chu 2015", "FSTSP: 1 xe tải + 1 drone; 2 mô hình MILP và 2 heuristic",
+        "Drone phóng từ xe, giao 1 khách rồi hạ ở điểm dừng sau; đồng bộ xe – drone",
+        "Nhiều cặp xe – drone; hai mục tiêu; cửa sổ thời gian; sạc từng phần"],
+       ["Sacramento et al. 2019", "VRP với drone: nhiều xe tải, mỗi xe 1 drone; ALNS; tới 100 khách",
+        "Nhiều cặp xe – drone, cỡ 100 khách; có bước phá – sửa (ALNS)",
+        "Tìm cả front Pareto; DP giải chính xác cách phục vụ của từng route"],
+       ["Murray & Raj 2020", "mFSTSP: 1 xe tải, nhiều drone; heuristic gồm 3 bài toán con",
+        "Ràng buộc đồng bộ phóng / thu hồi; tối thiểu thời gian hoàn thành",
+        "Nhiều xe, mỗi xe 1 drone; thêm mục tiêu năng lượng"],
+       ["Dukkanci et al. 2021", "ERDDP: năng lượng drone theo tốc độ bay; chọn điểm phóng; SOCP + CPLEX",
+        "Năng lượng drone tính tường minh; điểm phóng không phải khách",
+        "Tốc độ cố định, năng lượng theo tải; tìm cả front bằng thuật toán tiến hoá"]]
+rw2 = [RW_HEAD,
+       ["Lu et al. 2022", "m-HPDVRPD: 2 mục tiêu (thời gian lớn nhất, công bằng); HMOEAS; dữ liệu COVID-19",
+        "Đa mục tiêu; tiến hoá lai có tìm kiếm cục bộ; bối cảnh nhân đạo",
+        "Mục tiêu thứ hai là năng lượng; bài toán giao hàng (không nhận – giao)"],
+       ["Salama & Srinivas 2022", "Xe tải mang nhiều drone; phóng / thu hồi ở điểm ngoài khách; SA + VNS",
+        "Điểm hạ linh hoạt ngoài khách hàng",
+        "Hai mục tiêu; sạc từng phần; cửa sổ thời gian; khách chỉ drone"],
+       ["Yin et al. 2023", "Có cửa sổ thời gian; drone giao 1 hoặc nhiều khách mỗi chuyến; "
+                           "branch-and-price-and-cut, gán nhãn hai chiều",
+        "Cửa sổ thời gian; dùng thuật toán gán nhãn (Route DP cũng là gán nhãn)",
+        "Gán nhãn dùng để giải mã trong thuật toán tiến hoá, cho front hai mục tiêu"],
+       ["Bài này", "M cặp xe tải – drone · 2 mục tiêu (makespan, năng lượng) · điểm hạ linh hoạt · sạc từng phần · "
+                   "cửa sổ thời gian mềm · khách chỉ drone tới được · PRISM-HGS", "", ""]]
+RW_W = [2.1, 3.65, 3.2, 3.4]
+for part, rows in enumerate([rw1, rw2]):
+    s = content("Các nghiên cứu liên quan (%d/2)" % (part + 1))
+    tbl = table(s, 0.5, 1.0, 12.35, rows, RW_W, size=16, head_size=16, row_h=1.2, head_h=0.5,
+                bold_first_col=True, highlight=[4] if part == 1 else None)
+    if part == 1:
+        origin = tbl.cell(4, 1)
+        origin.merge(tbl.cell(4, 3))
+        for r in origin.text_frame.paragraphs[0].runs:
+            r.font.bold = True
+            r.font.color.rgb = RED
+    source(s, "Mô tả công trình theo Wang et al. 2025 (Appl. Sci. 15, 9803), tài liệu [10], [13], [19], [21], [22], [42], [46].")
+    notes(s, "Mỗi dòng: bài toán và phương pháp của công trình, điểm chung với bài này, và bài này khác ở đâu. "
+             + ("Bốn công trình đầu: từ FSTSP tới năng lượng drone." if part == 0 else
+                "Dòng cuối tóm tắt bài này: gộp các ràng buộc mà các công trình trước xét riêng lẻ."))
 
 s = content("Khoảng trống nghiên cứu và thuật toán nền")
 text(s, 0.5, 1.0, 6.4, 0.5, [{"text": "Khoảng trống", "size": 19, "bold": True, "color": RED, "space": 0}])
-gaps = ["Ít công trình xét đồng thời: hai mục tiêu thời gian – năng lượng, điểm hạ linh hoạt, sạc từng phần, "
-        "cửa sổ thời gian và khách chỉ drone tới được",
-        "Chưa có bộ instance chung cho VRP-drone có cửa sổ thời gian; review đề xuất cần bộ chỉ số đánh giá "
-        "chuẩn (Wang 2025, mục 4.6)",
+gaps = ["Không công trình nào ở trên xét cùng lúc: hai mục tiêu thời gian – năng lượng, điểm hạ linh hoạt, "
+        "sạc từng phần, cửa sổ thời gian và khách chỉ drone tới được",
+        "Công trình đa mục tiêu (Lu 2022) tối ưu thời gian và công bằng; phương pháp chính xác (SOCP, "
+        "branch-and-price) cho một lời giải theo một hàm mục tiêu, không cho cả tập Pareto",
         "MOEA tổng quát mã hoá cả quyết định phục vụ (xe tải / drone, điểm hạ, mức sạc) vào nhiễm sắc thể → "
         "lai ghép và đột biến dễ phá vỡ tính khả thi"]
 for k, g in enumerate(gaps):
@@ -376,49 +435,78 @@ text(s, 7.45, 1.2, 5.25, 4.95, [
     {"runs": [("NSGA-III", {"bold": True}), (" — Deb & Jain 2014", {})], "bullet": True, "size": 15},
     {"runs": [("MOEA/D", {"bold": True}), (" — Zhang & Li 2007", {})], "bullet": True, "size": 15},
 ])
-notes(s, "Khoảng trống: chưa có công trình gộp đủ các ràng buộc thực tế với hai mục tiêu, chưa có benchmark chung, "
+notes(s, "Khoảng trống: chưa có công trình gộp đủ các ràng buộc thực tế với hai mục tiêu thời gian – năng lượng, "
          "và cách mã hoá của MOEA tổng quát khó giữ khả thi. PRISM-HGS dựa trên HGS, Split, ALNS và SREX; "
          "baseline là NSGA-II, NSGA-III và MOEA/D.")
 
 # ================================================================ 03
-divider("03", "Bài toán nghiên cứu", "Định tuyến xe tải – drone hai mục tiêu với điểm hẹn linh hoạt, sạc từng phần, cửa sổ thời gian mềm")
+divider("03", "Bài toán nghiên cứu", "Định tuyến xe tải – drone hai mục tiêu với điểm hạ linh hoạt, sạc từng phần, cửa sổ thời gian mềm")
 
 s = content("Mô tả bài toán")
-text(s, 0.5, 1.05, 5.75, 5.2, [
-    {"text": "Depot, 100 khách (dữ liệu Solomon), 10 điểm hạ linh hoạt; M = 25 cặp xe tải – drone", "bullet": True, "size": 16, "space": 10},
-    {"text": "Mỗi khách được phục vụ đúng một lần, bởi xe tải hoặc drone; mỗi chuyến drone phục vụ 1 khách", "bullet": True, "size": 16, "space": 10},
-    {"text": "Drone phóng ở điểm dừng h, hạ ở điểm dừng h+1 của cùng xe (khách, depot hoặc điểm linh hoạt); bên đến trước phải chờ", "bullet": True, "size": 16, "space": 10},
-    {"text": "Sạc từng phần khi drone ở trên xe (cả lúc xe chạy và lúc dừng); không sạc khi bay; pin luôn ≥ 20%", "bullet": True, "size": 16, "space": 10},
-    {"text": "Cửa sổ thời gian mềm tính tại lúc bắt đầu phục vụ; tổng trễ ≤ ε_{L} = 50 phút", "bullet": True, "size": 16, "space": 0},
+text(s, 0.5, 1.0, 6.0, 3.3, [
+    {"text": "Depot, 100 khách (dữ liệu Solomon), M = 25 cặp xe tải – drone, mỗi xe chở đúng 1 drone", "bullet": True, "size": 16, "space": 8},
+    {"text": "Mỗi khách được phục vụ đúng một lần, bằng xe tải hoặc drone; mỗi chuyến drone giao cho 1 khách (≤ 30 kg)", "bullet": True, "size": 16, "space": 8},
+    {"text": "Drone phóng ở điểm dừng h, hạ ở điểm dừng h+1 của cùng xe; bên đến trước phải chờ", "bullet": True, "size": 16, "space": 8},
+    {"text": "Sạc từng phần khi drone ở trên xe; không sạc khi bay; pin luôn ≥ 20%", "bullet": True, "size": 16, "space": 8},
+    {"text": "Cửa sổ thời gian mềm tại lúc bắt đầu phục vụ; tổng trễ ≤ ε_{L} = 50 phút", "bullet": True, "size": 16, "space": 0},
 ])
-picture(s, "slides/figs/route_R201_A.png", 6.5, 0.95, h=5.4)
-notes(s, "Hình bên phải là một lời giải thật của PRISM-HGS trên R201_A: 6 xe tải, 34 chuyến drone. "
-         "Đường liền là xe tải, đường đứt là drone, tam giác đỏ là điểm hạ linh hoạt.")
+box(s, 0.5, 4.35, 6.0, 1.9, fill=REDTINT)
+text(s, 0.65, 4.42, 5.7, 1.8, [
+    {"text": "10 điểm hạ linh hoạt (F1–F10) là gì?", "size": 17, "bold": True, "color": RED, "space": 4},
+    {"text": "Vị trí không phải khách hàng (ví dụ một bãi trống ven đường) mà xe tải dừng lại chỉ để phóng hoặc "
+             "đón drone. Không có hàng, không tốn thời gian phục vụ. Nhờ đó drone không phải hạ đúng ở khách kế "
+             "tiếp, và xe có thể phóng drone ở gần khách chỉ drone tới được.", "size": 14, "color": INK, "space": 0}])
+picture(s, "slides/figs/route_R201_A.png", 6.75, 0.95, h=5.4)
+notes(s, "Điểm hạ linh hoạt: 10 điểm trong mỗi instance, toạ độ sinh ngẫu nhiên đều trong ô [10, 90] × [10, 90] "
+         "và cố định theo tên instance. Hình bên phải là một lời giải thật của PRISM-HGS trên R201_A: 6 xe tải, "
+         "34 chuyến drone; đường liền là xe tải, đường đứt là drone, tam giác đỏ là điểm hạ linh hoạt.")
 
 s = content("Mô hình hai mục tiêu")
-card(s, 0.5, 1.05, 6.05, 1.45, "f_{1} = T_{max} = max_{k} A_{k,end}",
-     ["Makespan: thời điểm xe cuối cùng về depot (phút)"], head_size=22)
-card(s, 6.8, 1.05, 6.05, 1.45, "f_{2} = E_{truck} + E_{drone} / η_{c}",
-     ["Tổng năng lượng (số pin đầy, 1 = 3.97 kWh); η_{c} = 0.81 là hiệu suất sạc"], head_size=22)
-rows = [["Thành phần", "Công thức"],
-        ["Năng lượng một chuyến drone i → j → g", "E = (P_{0} + α·d_{j})·τ_{ij} + P_{0}·τ_{jg} + P_{hover}·H"],
-        ["Đồng bộ xe tải – drone", "H = max(0, Δ^{T} − Δ^{D})  (drone lơ lửng chờ);   W = max(0, Δ^{D} − Δ^{T})  (xe chờ)"],
-        ["Pin trước khi phóng", "B_{h} + q_{h} ≥ E + B_{min},     B_{h} + q_{h} ≤ B_{max}"],
-        ["Lượng sạc", "q_{h} ≤ η_{c} · ρ · (thời gian dừng + thời gian chạy khi drone ở trên xe)"],
-        ["Cửa sổ thời gian mềm", "Σ_{i} max(0, S_{i} − l_{i}) ≤ ε_{L}"]]
-table(s, 0.5, 2.8, 12.35, rows, [4.1, 8.25], size=16, head_size=16, row_h=0.6, bold_first_col=True)
+objs = [("f_{1} — Makespan", "eq_f1", "A_{k,H}: thời điểm xe k về lại depot (H: điểm dừng cuối)"),
+        ("f_{2} — Tổng năng lượng (số pin đầy, 1 = 3.97 kWh)", "eq_f2",
+         "E^{T}: xe tải, theo quãng đường · E^{D}: một chuyến drone · η_{c} = 0.81")]
+for k, (h, eqn, cap) in enumerate(objs):
+    x = 0.5 + k * 6.25
+    box(s, x, 1.0, 6.0, 1.75, fill=REDTINT if k == 0 else TINT)
+    text(s, x + 0.15, 1.05, 5.7, 0.4, [{"text": h, "size": 16, "bold": True, "color": RED if k == 0 else NAVY, "space": 0}])
+    eqpic(s, eqn, x, 1.45 if k == 0 else 1.38, scale=0.8, center_w=6.0)
+    text(s, x + 0.15, 2.3, 5.7, 0.4, [{"text": cap, "size": 13, "color": MUTED, "space": 0}])
+text(s, 0.5, 2.85, 6.0, 0.4, [{"text": "Ràng buộc chính", "size": 18, "bold": True, "color": NAVY, "space": 0}])
+cons = [("Năng lượng một chuyến drone i → j → g", ["eq_ed"], "bay có tải tới j, bay rỗng về g, cộng lúc lơ lửng chờ xe"),
+        ("Đồng bộ xe tải – drone tại điểm hạ", ["eq_sync", "eq_wait"], None),
+        ("Pin và sạc từng phần", ["eq_bat", "eq_chg"], None),
+        ("Cửa sổ thời gian mềm", ["eq_tw"], "S_{i}: lúc bắt đầu phục vụ khách i; ε_{L} = 50 phút")]
+for k, (h, eqs, cap) in enumerate(cons):
+    x, y = 0.5 + (k % 2) * 6.25, 3.3 + (k // 2) * 1.55
+    box(s, x, y, 6.0, 1.42, fill=WHITE, line=LINE)
+    text(s, x + 0.15, y + 0.05, 5.7, 0.4, [{"text": h, "size": 15, "bold": True, "color": NAVY, "space": 0}])
+    yy = y + 0.45
+    for e in eqs:
+        _, hh = eqpic(s, e, x, yy, scale=0.72, center_w=6.0)
+        yy += hh + 0.06
+    if cap:
+        text(s, x + 0.15, y + 1.0, 5.7, 0.38, [{"text": cap, "size": 12, "color": MUTED, "space": 0}])
+source(s, "Ký hiệu: k xe, h điểm dừng; u_{k,h} = 1 nếu chặng h có chuyến drone; Δ^{T}, Δ^{D}: thời gian chặng của xe và của drone; "
+          "ρ: tốc độ sạc (1C); c: thời gian dừng sạc; r = 1 phút thu hồi.")
 notes(s, "f1 là makespan, f2 là tổng năng lượng. Năng lượng drone tuyến tính theo tải (Dorling 2017), "
-         "bay bằng và lơ lửng có cùng công suất. Pin phải đủ cho chuyến bay cộng mức an toàn 20%.")
+         "bay bằng và lơ lửng cùng công suất. Bên đến điểm hạ trước phải chờ: H là drone lơ lửng chờ, W là xe chờ. "
+         "Pin phải đủ cho chuyến bay cộng mức an toàn 20%; lượng sạc bị giới hạn bởi thời gian drone ở trên xe.")
 
-s = content("Benchmark và tham số")
-card(s, 0.5, 1.05, 4.6, 1.75, "Biến thể A — Solomon nguyên vẹn",
-     ["Xe tải đi đường thẳng Euclid (hệ số đường vòng 1.0)"], size=17, head_size=18)
-card(s, 0.5, 3.0, 4.6, 1.75, "Biến thể B — có khách chỉ drone tới",
-     ["Như A, thêm 15 khách bị cắt đường bộ (chọn ngẫu nhiên, seed theo tên instance)"], size=17, head_size=18)
-box(s, 0.5, 4.95, 4.6, 1.3, fill=REDTINT)
-text(s, 0.65, 5.02, 4.3, 1.2, [
-    {"text": "56 file Solomon × 2 = 112 instance", "size": 17, "bold": True, "color": RED, "space": 4},
-    {"text": "C: khách theo cụm · R: ngẫu nhiên · RC: hỗn hợp; loại 1 cửa sổ hẹp, loại 2 cửa sổ rộng", "size": 15, "color": INK, "space": 0}])
+s = content("Hai biến thể của bộ test (ví dụ R201)")
+picture(s, "slides/figs/variants_R201.png", 0.45, 0.95, h=5.35)
+for k, (h, b) in enumerate([("A — Solomon nguyên vẹn", "Dữ liệu khách giữ nguyên. Khách nặng hơn 30 kg (ô vuông rỗng) "
+                                                       "chỉ xe tải giao được; các khách còn lại xe tải hoặc drone đều giao được."),
+                            ("B — có khách chỉ drone tới", "Như A, thêm 15 khách bị cắt đường bộ (dấu ×), chọn ngẫu nhiên "
+                                                           "trong các khách ≤ 30 kg, cố định theo tên instance → bắt buộc "
+                                                           "giao bằng drone.")]):
+    y = 1.05 + k * 2.65
+    box(s, 8.85, y, 4.0, 2.45, fill=REDTINT if k == 1 else TINT)
+    text(s, 9.0, y + 0.1, 3.7, 2.3, [{"text": h, "size": 18, "bold": True, "color": RED if k == 1 else NAVY, "space": 8},
+                                     {"text": b, "size": 15, "color": INK, "space": 0}])
+notes(s, "Hai biến thể dùng chung toạ độ, nhu cầu, cửa sổ thời gian và 10 điểm hạ linh hoạt. Biến thể B đánh dấu 15 khách "
+         "bị cắt đường bộ: xe tải không tới được, chỉ drone giao được. Ô vuông rỗng là khách quá 30 kg, chỉ xe tải giao.")
+
+s = content("Tham số mô hình và bộ test")
 rows = [["Tham số", "Giá trị", "Nguồn"],
         ["Tốc độ xe tải", "30 km/h", "Zhen et al. 2022"],
         ["Tốc độ drone", "15 m/s", "DJI FlyCart 30"],
@@ -428,9 +516,16 @@ rows = [["Tham số", "Giá trị", "Nguồn"],
         ["Mức pin tối thiểu", "20%", "Dukkanci et al. 2021"],
         ["Sạc; hiệu suất", "1C; η_{c} = 0.81", "DJI; Stolaroff et al. 2018"],
         ["Năng lượng xe tải", "0.10 L/km × 8.9 kWh/L", "Zhen et al. 2022; AFDC"]]
-table(s, 5.4, 1.05, 7.45, rows, [2.2, 2.85, 2.4], size=15, head_size=16, row_h=0.6, bold_first_col=True)
-notes(s, "Dữ liệu khách hàng là 56 file Solomon gốc, không sửa. Phần drone thêm vào với tham số có nguồn. "
-         "1 đơn vị khoảng cách = 0.5 km, 1 đơn vị thời gian = 1 phút, nên tốc độ xe tải 30 km/h khớp đúng Solomon.")
+table(s, 0.5, 1.05, 7.6, rows, [2.25, 2.9, 2.45], size=15, head_size=16, row_h=0.6, bold_first_col=True)
+box(s, 8.4, 1.05, 4.45, 5.15)
+text(s, 8.6, 1.2, 4.1, 4.9, [
+    {"text": "Bộ test", "size": 18, "bold": True, "color": NAVY, "space": 8},
+    {"text": "56 file Solomon × 2 biến thể = 112 instance", "bullet": True, "size": 16, "space": 8},
+    {"text": "Họ C: khách theo cụm · R: ngẫu nhiên · RC: hỗn hợp", "bullet": True, "size": 16, "space": 8},
+    {"text": "Loại 1 (C1, R1, RC1): cửa sổ hẹp, xe nhỏ; loại 2: cửa sổ rộng, xe lớn", "bullet": True, "size": 16, "space": 8},
+    {"text": "1 đơn vị khoảng cách = 0.5 km, 1 đơn vị thời gian = 1 phút, nên 30 km/h khớp đúng Solomon",
+     "bullet": True, "size": 16, "space": 0}])
+notes(s, "Dữ liệu khách hàng là 56 file Solomon gốc, không sửa. Phần drone thêm vào với tham số có nguồn.")
 
 # ================================================================ 04
 divider("04", "Hướng tiếp cận và đề xuất", "PRISM-HGS: tách “thứ tự khách” khỏi “cách phục vụ”")
@@ -464,14 +559,14 @@ for k, (h, b) in enumerate(flow):
     fill = REDTINT if k == 2 else TINT
     box(s, xs[k], 1.35, 2.75, 1.95, fill=fill)
     text(s, xs[k] + 0.1, 1.45, 2.55, 1.8, [
-        {"text": h, "size": 17, "bold": True, "color": RED if k == 2 else NAVY, "align": PP_ALIGN.CENTER, "space": 6},
-        {"text": b, "size": 14, "color": INK, "align": PP_ALIGN.CENTER, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+        {"text": h, "size": 18, "bold": True, "color": RED if k == 2 else NAVY, "align": PP_ALIGN.CENTER, "space": 6},
+        {"text": b, "size": 15, "color": INK, "align": PP_ALIGN.CENTER, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
     if k < 3:
         arrow(s, xs[k] + 2.8, 2.32, xs[k + 1] - 0.05, 2.32)
 box(s, 10.1, 4.05, 2.75, 1.95, fill=NAVY)
 text(s, 10.2, 4.15, 2.55, 1.8, [
-    {"text": "ε-SP master", "size": 17, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space": 6},
-    {"text": "mỗi 1000 bước: ghép lại route trong pool (MILP, HiGHS)", "size": 13, "color": WHITE,
+    {"text": "ε-SP master", "size": 18, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space": 6},
+    {"text": "mỗi 1000 bước: ghép lại route trong pool (MILP)", "size": 14, "color": WHITE,
      "align": PP_ALIGN.CENTER, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
 arrow(s, 11.25, 3.35, 11.25, 4.0)
 arrow(s, 11.75, 4.0, 11.75, 3.35)
@@ -479,7 +574,7 @@ box(s, 0.5, 4.05, 9.25, 1.95)
 text(s, 0.7, 4.15, 8.9, 1.8, [
     {"text": "Vòng phản hồi", "size": 17, "bold": True, "color": NAVY, "space": 6},
     {"text": "Con của HGS / ALNS thay cá thể thua trong tournament nếu tốt hơn", "bullet": True, "size": 16, "space": 8},
-    {"text": "Gap và Spread lấy điểm xuất phát từ archive (khe HV lớn nhất; lời giải makespan nhỏ nhất)", "bullet": True, "size": 16, "space": 8},
+    {"text": "Gap và Spread lấy điểm xuất phát từ archive (khe lớn nhất; lời giải makespan nhỏ nhất)", "bullet": True, "size": 16, "space": 8},
     {"text": "Ngân sách: thời gian thực (60 s); dừng và trả về archive", "bullet": True, "size": 16, "space": 8}])
 notes(s, "Mỗi bước chọn một trong bốn kiểu sinh con, giải mã con, rồi đưa vào archive. Bộ giải mã chạy Route DP "
          "chỉ khi bản giải mã tham lam khả thi. Mỗi 1000 bước, ε-SP master ghép lại các route tốt từ archive.")
@@ -504,71 +599,152 @@ for k, (n, lab) in enumerate(stats):
     box(s, 8.3, y, 4.55, 1.55, fill=NAVY if k == 0 else TINT)
     text(s, 8.45, y + 0.1, 4.25, 1.4, [
         {"text": n, "size": 36, "bold": True, "color": WHITE if k == 0 else RED, "space": 0},
-        {"text": lab, "size": 14, "color": WHITE if k == 0 else INK, "space": 0}])
+        {"text": lab, "size": 15, "color": WHITE if k == 0 else INK, "space": 0}])
 notes(s, "Route DP duyệt thứ tự khách cố định, mỗi khách có 4 lựa chọn phục vụ. Nhãn bị trội trên cùng trạng thái "
          "được bỏ. Kết quả DP được kiểm tra lại bằng simulator: 0 sai lệch trên 1093 phương án.")
 
-s = content("Outer Split, giải mã có cổng, khách chỉ drone")
-three = [("Outer Split", RED, ["Ghép front của các route:",
-                               "(T, E, L) ⊕ (t, e, l) = (max(T, t), E + e, L + l)",
-                               "Bỏ tổ hợp có L > ε_{L}; giữ ≤ 64 tổ hợp không bị trội",
-                               "→ front của một tập route"]),
-         ("Giải mã có cổng", NAVY, ["Giải mã tham lam trước",
-                                    "Chỉ chạy Route DP khi bản tham lam khả thi → pha tìm khả thi vẫn nhanh",
-                                    "Cá thể vào quần thể = lời giải ít năng lượng nhất; phần còn lại vào archive"]),
-         ("Khách chỉ drone (B)", NAVY, ["F-jump trong giải mã tham lam: xe chạy tới điểm linh hoạt gần khách",
-                                       "Khi chèn khách (tw_insert): phạt 10⁵ cho mỗi khách chỉ-drone bị đẩy vào vị trí drone không tới được"])]
-for k, (h, col, body) in enumerate(three):
-    x = 0.5 + k * 4.18
-    box(s, x, 1.1, 3.95, 3.85, fill=REDTINT if k == 0 else TINT)
-    paras = [{"text": h, "size": 20, "bold": True, "color": col, "space": 10}]
-    paras += [{"text": b, "bullet": True, "size": 16, "space": 8} for b in body]
-    text(s, x + 0.15, 1.25, 3.65, 3.6, paras)
+s = content("Route DP: mã giả")
+code(s, 0.5, 1.0, 12.35, 3.3, [
+    "Algorithm 1  RouteDP(r = (j_{1}, …, j_{n}))        // customer order is fixed",
+    " 1  S_{0} ← { (node = depot, A = 0, B = B_{max}, E = 0, L = 0) }",
+    " 2  for p ← 0 to n − 1 do",
+    " 3      j ← j_{p+1};  k ← j_{p+2} (if p + 1 < n)",
+    " 4      for each label ℓ in Thin(S_{p}) do                      // ≤ 16 labels per node",
+    " 5          if j is not drone-only then Push(S_{p+1}, Serve(Drive(ℓ, j)))         // T",
+    " 6          if j is drone-eligible then",
+    " 7              for each launch λ in {ℓ} ∪ {Drive(ℓ, f) : f in Near(ℓ.node, j)} do  // F-jump",
+    " 8                  if k exists and k is not drone-only then Push(S_{p+2}, Serve(Fly(λ, j, k)))  // D-C",
+    " 9                  for each g in Near(λ.node, j) ∪ ({depot} if p + 1 = n) do",
+    "10                      Push(S_{p+1}, Fly(λ, j, g))                                  // D-F",
+    "11  return NonDominated({ Drive(ℓ, depot) : ℓ in S_{n} })        // on (A, E, L)",
+], size=14)
+helpers = [("Drive(ℓ, v)", "Xe chạy tới v. Drone ở trên xe được sạc theo thời gian chạy; cộng năng lượng xe tải."),
+           ("Fly(λ, j, g)", "Drone giao j rồi hạ ở g. Sạc thêm khi dừng vừa đủ để B ≥ E^{D} + B_{min} (tìm bằng chia đôi); "
+                            "trả về ⊥ nếu không đủ pin."),
+           ("Push(S, ℓ)", "Bỏ ℓ nếu ℓ = ⊥ hoặc L > ε_{L}, hoặc bị một nhãn cùng nút trội; xoá các nhãn mà ℓ trội."),
+           ("Near(v, j)", "3 điểm linh hoạt có d(v, f) + d(f, j) nhỏ nhất. Thin: giữ tối đa 16 nhãn mỗi nút.")]
+for k, (h, b) in enumerate(helpers):
+    x = 0.5 + k * 3.13
+    box(s, x, 4.45, 2.97, 1.85)
+    text(s, x + 0.12, 4.52, 2.75, 1.75, [{"text": h, "size": 15, "bold": True, "color": RED, "font": MONO, "space": 4},
+                                        {"text": b, "size": 13, "color": INK, "space": 0}])
+notes(s, "Mã giả của Route DP. S_p là tập nhãn sau khi đã xử lý p khách đầu tiên của route. Với mỗi nhãn, "
+         "khách tiếp theo j có thể do xe tải giao (T), hoặc drone giao rồi hạ ở khách kế tiếp (D-C) hay ở một điểm "
+         "linh hoạt (D-F); trước khi phóng, xe có thể chạy tới điểm linh hoạt gần j (F-jump).")
+
+s = content("Outer Split: ghép front của các route")
+picture(s, "slides/figs/outer_split.png", 1.53, 0.92, h=3.0)
+text(s, 0.5, 3.98, 12.35, 0.6, [
+    {"runs": [("Makespan của lời giải = route về muộn nhất → lấy max; ", {}),
+              ("năng lượng và độ trễ cộng dồn → lấy tổng. ", {}),
+              ("Mỗi điểm của front ghép = chọn 1 phương án cho mỗi route.", {"bold": True, "color": RED})],
+     "size": 15, "space": 0}])
+code(s, 0.5, 4.6, 12.35, 1.72, [
+    "Algorithm 2  OuterSplit(F_{1}, …, F_{m})                  // F_{r} = Route DP front of route r",
+    "1  P ← {(0, 0, 0)}",
+    "2  for r ← 1 to m do",
+    "3      P ← {(max(T, t), E + e, L + l) : (T, E, L) in P, (t, e, l) in F_{r}, L + l ≤ ε_{L}}",
+    "4      P ← NonDominated(P);  if |P| > 64 then keep 64 points spread along T",
+    "5  return P                                              // front of the whole solution",
+], size=14)
+source(s, "Hình minh hoạ với số giả định; độ trễ L không vẽ.")
+notes(s, "Mỗi route có front riêng từ Route DP. Outer Split ghép lần lượt từng route: makespan lấy max vì xe về "
+         "muộn nhất quyết định, năng lượng và trễ thì cộng. Bỏ tổ hợp vượt ε_L và tổ hợp bị trội, giữ tối đa 64 điểm. "
+         "Ví dụ: 3 × 2 = 6 tổ hợp, còn lại 4 điểm không bị trội.")
+
+s = content("Giải mã có cổng và khách chỉ drone")
+two = [("Giải mã có cổng", NAVY, ["Giải mã tham lam trước",
+                                  "Chỉ chạy Route DP khi bản tham lam khả thi → pha tìm khả thi vẫn nhanh",
+                                  "Cá thể vào quần thể = lời giải ít năng lượng nhất của front; các điểm còn lại vào archive"]),
+       ("Khách chỉ drone (biến thể B)", RED, ["F-jump trong giải mã tham lam: xe chạy tới điểm linh hoạt gần khách rồi phóng",
+                                              "Khi chèn lại khách: phạt 10^{5} cho mỗi khách chỉ drone bị đẩy vào vị trí "
+                                              "drone không tới được"])]
+for k, (h, col, body) in enumerate(two):
+    x = 0.5 + k * 6.25
+    box(s, x, 1.1, 6.0, 3.85, fill=REDTINT if k == 1 else TINT)
+    paras = [{"text": h, "size": 22, "bold": True, "color": col, "space": 14}]
+    paras += [{"text": b, "bullet": True, "size": 19, "space": 14} for b in body]
+    text(s, x + 0.2, 1.3, 5.6, 3.6, paras)
 box(s, 0.5, 5.2, 12.35, 1.05, fill=NAVY)
 text(s, 0.75, 5.25, 11.9, 0.95, [
     {"runs": [("Tác dụng đo được: ", {"bold": True}),
-              ("bỏ Route DP → HV 0.948 → 0.669;  bỏ xử lý khách chỉ-drone → 0.847 (R202_B chỉ khả thi 1/3)", {})],
+              ("bỏ Route DP → HV 0.948 → 0.669;  bỏ xử lý khách chỉ drone → 0.847 (R202_B chỉ khả thi 1/3)", {})],
      "size": 16, "color": WHITE, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Outer Split ghép front của từng route thành front của cả lời giải. Cổng giúp không tốn thời gian chạy DP "
-         "cho lời giải chưa khả thi. Với biến thể B, F-jump và hàm phạt giữ cho khách chỉ-drone luôn tới được.")
+notes(s, "Cổng giúp không tốn thời gian chạy DP cho lời giải chưa khả thi. Với biến thể B, F-jump và hàm phạt "
+         "giữ cho khách chỉ drone luôn tới được.")
 
 s = content("Các bước tìm kiếm")
 steps = [("65%", "HGS", "Tournament; lai SREX (xác suất 0.3); đột biến relocate / swap / 2-opt* chọn thích nghi"),
          ("20%", "ALNS", "Phá 5–15 khách (ngẫu nhiên / liên quan); chèn lại theo quãng đường + 10 × trễ"),
-         ("10%", "Gap", "Phá – sửa từ đầu mút của khe HV lớn nhất trong archive"),
-         ("5%", "Spread", "Từ lời giải makespan nhỏ nhất: chuyển khách khỏi route dài nhất, cho mở thêm 1 xe (v4)")]
+         ("10%", "Gap", "Phá – sửa từ đầu mút của khe lớn nhất trong archive"),
+         ("5%", "Spread", "Từ lời giải makespan nhỏ nhất: chuyển khách khỏi route về muộn nhất, cho mở thêm 1 xe")]
 for k, (pct, h, b) in enumerate(steps):
     x = 0.5 + k * 3.13
-    box(s, x, 1.1, 2.95, 3.45, fill=REDTINT if h == "Spread" else TINT)
+    box(s, x, 1.1, 2.95, 3.45, fill=REDTINT if h in ("Gap", "Spread") else TINT)
     text(s, x + 0.15, 1.2, 2.65, 3.3, [
         {"text": pct, "size": 36, "bold": True, "color": RED, "space": 0},
         {"text": h, "size": 20, "bold": True, "color": NAVY, "space": 6},
         {"text": b, "size": 16, "color": INK, "space": 0}])
 box(s, 0.5, 4.8, 12.35, 1.4, fill=NAVY)
 text(s, 0.75, 4.88, 11.9, 1.25, [
-    {"text": "ε-SP master (mỗi 1000 bước, ≤ 2 s)", "size": 17, "bold": True, "color": WHITE, "space": 4},
-    {"text": "min Σ E_{r}·x_{r}  với: mỗi khách được phủ đúng 1 lần, Σ x_{r} ≤ M, Σ L_{r}·x_{r} ≤ ε_{L}, chỉ dùng route có T_{r} ≤ τ "
-             "(τ lấy từ các makespan của archive); giải bằng scipy milp / HiGHS",
+    {"text": "ε-SP master (mỗi 1000 bước, ≤ 2 s)", "size": 18, "bold": True, "color": WHITE, "space": 4},
+    {"text": "Chọn lại một tổ hợp route từ pool để tối thiểu năng lượng dưới một ngưỡng makespan τ (bài toán phủ tập, MILP)",
      "size": 16, "color": WHITE, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Bốn kiểu bước: HGS là chính; ALNS phá và sửa; Gap lấp khe lớn nhất của front; Spread được thêm ở vòng 4 "
-         "để mở rộng đầu makespan nhỏ. ε-SP master giải bài toán phủ tập trên pool route.")
+notes(s, "Bốn kiểu bước: HGS là chính; ALNS phá và sửa; Gap lấp khe lớn nhất của front; Spread mở rộng đầu "
+         "makespan nhỏ. ε-SP master giải bài toán phủ tập trên pool route. Hai slide sau có mã giả.")
 
-s = content("Quá trình cải tiến: v1 → v4")
-rows = [["Phiên bản", "Thay đổi", "Bằng chứng khi chọn", "Bộ chính (thắng/hoà/thua)"],
-        ["v1", "Route DP có cổng + Outer Split", "HV dev: 0.371 → 0.809", "23 / 1 / 0"],
-        ["v2", "+ F-jump, phạt khách chỉ-drone", "R202_B khả thi 2/4 → 4/4; HV 0.781 → 0.871", "24 / 0 / 0"],
-        ["v3", "Cá thể = lời giải ít năng lượng nhất", "HV dev 0.831 → 0.886", "24 / 0 / 0"],
-        ["v4 (cuối)", "+ bước Spread 5%", "HV dev 0.758 → 0.842 (4 thắng, 0 thua)", "24 / 0 / 0"]]
-table(s, 0.5, 1.1, 12.35, rows, [1.6, 3.85, 4.4, 2.5], size=15, head_size=15, row_h=0.62, bold_first_col=True, highlight=[4])
-box(s, 0.5, 4.5, 12.35, 1.7)
-text(s, 0.7, 4.6, 11.95, 1.5, [
-    {"text": "Thử rồi bỏ (đo được, không cải thiện)", "size": 18, "bold": True, "color": NAVY, "space": 6},
-    {"text": "Route DP ở mọi lần giải mã (quá chậm với route dài) · polish cuối ngân sách (+0.01, trong nhiễu) · "
-             "cổng “battery” (0.825 so với 0.925) · cột Route DP trong ε-SP (0.758 so với 0.833) · "
-             "quần thể 50 · bỏ lai SREX (0.852 so với 0.859)", "size": 16, "color": INK, "space": 0}])
-source(s, "Mỗi vòng chọn trên instance ngoài bộ chính (trừ v1: chọn trên 6 instance thuộc bộ chính, seed 1–3, 30 s).")
-notes(s, "Bốn phiên bản, mỗi phiên bản có giả thuyết và thí nghiệm riêng. Những thay đổi không cải thiện rõ "
-         "đều được ghi lại và bỏ.")
+s = content("Bước Gap và bước Spread")
+picture(s, "slides/figs/gap_spread.png", 0.45, 1.0, w=5.45)
+text(s, 0.5, 4.95, 5.4, 1.3, [
+    {"text": "Khe = diện tích hình chữ nhật giữa hai điểm liền kề của archive (sắp theo makespan). "
+             "Gap lấp chỗ front còn thưa; Spread kéo front về phía makespan nhỏ.", "size": 14, "color": INK, "space": 0}])
+code(s, 6.1, 1.0, 6.75, 5.3, [
+    "Algorithm 3  GapStep",
+    "1  sort archive A by makespan: a_{1}, …, a_{K}",
+    "2  k* ← argmax_{k} (T(a_{k+1}) − T(a_{k})) · (E(a_{k}) − E(a_{k+1}))",
+    "3  x ← routes of a_{k*} or a_{k*+1} (random)",
+    "4  remove q ∈ [5, 15] customers (random / related)",
+    "5  reinsert: distance + 10·tardiness",
+    "        + 10^{5} per unreachable drone-only customer",
+    "6  decode x; offer its whole front to A",
+    "",
+    "Algorithm 4  SpreadStep",
+    "1  x ← routes of the member of A with least T",
+    "2  if x has fewer than M routes then add one empty route",
+    "3  r ← route of x that returns last (truck-only time)",
+    "4  remove q ∈ [5, 15] random customers of r",
+    "5  reinsert each by min-max cost: distance + 10·tardiness",
+    "        + 100·(its end time past the other routes)",
+    "6  decode x; offer its whole front to A",
+], size=13)
+notes(s, "Gap: tìm hai điểm liền kề trên front có khe lớn nhất, lấy một trong hai lời giải làm điểm xuất phát, "
+         "phá 5–15 khách rồi chèn lại. Spread: lấy lời giải có makespan nhỏ nhất, gỡ khách khỏi route về muộn nhất "
+         "và chèn lại với chi phí phạt phần thời gian vượt các route khác, cho phép mở thêm một xe trống.")
+
+s = content("ε-SP master: ghép lại route bằng phủ tập")
+box(s, 0.5, 1.0, 12.35, 1.05, fill=NAVY)
+eqpic(s, "eq_sp_white", 0.5, 1.2, scale=1.0, center_w=12.35)
+code(s, 0.5, 2.25, 7.3, 2.6, [
+    "Algorithm 5  ε-SP master      // every 1000 steps, ≤ 2 s",
+    "1  Ω ← routes of all feasible archive entrants,",
+    "        each with (T_{r}, E_{r}, L_{r}) of its greedy plan",
+    "2  τ ← random pick among archive makespans and",
+    "        midpoints of neighbouring makespans",
+    "3  x ← solve the MILP above (scipy.milp, HiGHS)",
+    "4  if x exists then decode its routes; offer to A",
+], size=13)
+box(s, 8.05, 2.25, 4.8, 4.0)
+text(s, 8.25, 2.35, 4.45, 3.85, [
+    {"text": "Ý nghĩa", "size": 18, "bold": True, "color": NAVY, "space": 8},
+    {"text": "Ghép các route tốt tìm được ở những lời giải khác nhau thành một lời giải mới", "bullet": True, "size": 15, "space": 8},
+    {"text": "Chặn makespan bằng τ, tối thiểu năng lượng → một điểm trên front (phương pháp ε-ràng buộc)", "bullet": True, "size": 15, "space": 8},
+    {"text": "Đo được: bỏ ε-SP, HV 0.948 → 0.939 → chỉ là thành phần phụ", "bullet": True, "size": 15, "space": 0}])
+text(s, 0.5, 5.0, 7.3, 1.25, [
+    {"text": "Ω: pool route · x_{r} = 1 nếu chọn route r · mỗi khách thuộc đúng 1 route · tối đa M xe · "
+             "tổng trễ ≤ ε_{L} · chỉ dùng route có T_{r} ≤ τ", "size": 14, "color": MUTED, "space": 0}])
+notes(s, "ε-SP master là một bài toán phủ tập: chọn một tập route từ pool sao cho mỗi khách được phủ đúng một lần, "
+         "tối thiểu tổng năng lượng, với điều kiện mỗi route có thời gian không quá τ. Đây là thành phần phụ: "
+         "bỏ nó HV chỉ giảm từ 0.948 xuống 0.939.")
 
 # ================================================================ 05
 divider("05", "Thiết kế thử nghiệm và đánh giá", "Cùng thời gian, cùng máy, nhiều seed, kiểm định thống kê")
@@ -602,6 +778,18 @@ text(s, 0.7, 5.55, 11.95, 0.65, [
      "size": 15, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
 notes(s, "HV là chỉ số chính, chuẩn hoá theo front tham chiếu của từng instance. Kiểm định Wilcoxon rank-sum trên HV "
          "của từng instance. Mọi lời giải được chạy lại bằng một validator độc lập.")
+
+s = content("Hypervolume (HV): chỉ số chính")
+picture(s, "slides/figs/hv.png", 0.5, 0.95, h=5.35)
+box(s, 7.0, 1.05, 5.85, 5.2)
+text(s, 7.2, 1.2, 5.5, 4.95, [
+    {"text": "Cách tính", "size": 18, "bold": True, "color": NAVY, "space": 8},
+    {"text": "Chuẩn hoá mỗi mục tiêu về [0, 1] theo min / max của front tham chiếu (hợp mọi lần chạy của mọi thuật toán trên instance đó)", "bullet": True, "size": 16, "space": 8},
+    {"text": "HV = diện tích bị front trội, giới hạn bởi điểm tham chiếu (1.1, 1.1); tối đa 1.1 × 1.1 = 1.21", "bullet": True, "size": 16, "space": 8},
+    {"text": "HV lớn ⇔ front vừa sát gốc (tốt cả hai mục tiêu) vừa trải rộng", "bullet": True, "size": 16, "space": 8},
+    {"text": "Lần chạy không có lời giải khả thi: front rỗng, HV = 0", "bullet": True, "size": 16, "space": 0}])
+notes(s, "Hình minh hoạ: front A (đỏ) trội một vùng lớn hơn front B (xám), nên HV của A lớn hơn. HV vừa thưởng "
+         "chất lượng vừa thưởng độ trải rộng, nên là chỉ số chính để so sánh.")
 
 # ================================================================ 06
 divider("06", "Kết quả", "Bộ chính 24 instance × 10 seed × 60 s và bộ rộng 112 instance")
@@ -705,7 +893,7 @@ text(s, 0.5, 3.75, 5.9, 2.5, [
     {"text": "Validator: 0 lỗi trên 10 225 lời giải của PRISM-HGS", "bullet": True, "size": 16, "space": 0}])
 stats = [("1.095", "HV trung bình — 0.306 · 0.303 · 0.290"),
          ("558/560", "lần chạy khả thi — 494 · 490 · 451"),
-         ("15/112", "instance baseline còn có makespan nhỏ hơn (v3: 32)")]
+         ("15/112", "instance baseline còn có lần chạy makespan nhỏ hơn mọi lần chạy của PRISM-HGS")]
 for k, (n, lab) in enumerate(stats):
     y = 1.1 + k * 1.75
     box(s, 6.85, y, 6.0, 1.55, fill=REDTINT if k == 2 else TINT)
@@ -715,7 +903,7 @@ notes(s, "Trên toàn bộ 112 instance kết quả giữ nguyên xu hướng. �
          "baseline dùng nhiều xe hơn nên có makespan nhỏ hơn.")
 
 s = content("Đóng góp từng thành phần (ablation)")
-abl = [("Bản đầy đủ (v3)", 0.948), ("Bỏ Route DP", 0.669), ("Bỏ bước Gap", 0.582), ("Bỏ xử lý khách chỉ-drone", 0.847),
+abl = [("Bản đầy đủ (chưa có Spread)", 0.948), ("Bỏ Route DP", 0.669), ("Bỏ bước Gap", 0.582), ("Bỏ xử lý khách chỉ-drone", 0.847),
        ("Bỏ ε-SP", 0.939), ("Bỏ ALNS", 0.967), ("Bỏ lai SREX", 0.967)]
 cd = CategoryChartData()
 cd.categories = [a for a, _ in reversed(abl)]
@@ -759,9 +947,9 @@ text(s, 8.6, 1.2, 4.1, 5.0, [
     {"text": "Route DP và bước Gap là hai thành phần quyết định", "bullet": True, "size": 16, "space": 9},
     {"text": "Bỏ ALNS: HV nhỉnh hơn nhưng R202_B chỉ khả thi 1/3 → giữ", "bullet": True, "size": 16, "space": 9},
     {"text": "Bỏ SREX: seed 1–6 cho 0.852 so với 0.859 — không khác biệt", "bullet": True, "size": 16, "space": 9},
-    {"text": "Spread (v4): 0.758 → 0.842 trên 10 instance dev, 4 thắng / 0 thua", "bullet": True, "size": 16, "space": 0}])
+    {"text": "Spread đo riêng: 0.758 → 0.842 trên 10 instance dev, 4 thắng / 0 thua", "bullet": True, "size": 16, "space": 0}])
 notes(s, "Bỏ Route DP hoặc bước Gap làm HV giảm mạnh nhất. ε-SP và lai SREX đóng góp nằm trong nhiễu ở ngân sách này. "
-         "Bước Spread của v4 được đo riêng trên bộ dev.")
+         "Ablation chạy trên cấu hình chưa có bước Spread; Spread được đo riêng trên bộ dev.")
 
 s = content("Tốc độ hội tụ của PRISM-HGS")
 picture(s, "results/figures/main10_v4/convergence_prism.png", 0.5, 1.0, w=7.9)
@@ -797,7 +985,7 @@ notes(s, "Ba lý do chính. Quan trọng nhất là chuyển phần ràng buộc
 s = content("Hạn chế và mối đe doạ tính hợp lệ")
 lims = [("Đầu makespan", "Baseline dùng nhiều xe hơn vẫn có makespan nhỏ hơn ở 15/112 instance (ví dụ R211_A: 589 so với 521 phút)."),
         ("Ngân sách thử nghiệm", "30–60 s × 5–10 seed, ngắn hơn giao thức 600 s × 30 lần; mới có Solomon 100 khách, chưa có Homberger."),
-        ("Chọn cấu hình", "Cấu hình v1 chọn trên 6 instance thuộc bộ chính; các vòng sau chọn ngoài bộ chính nhưng nằm trong bộ 112."),
+        ("Chọn cấu hình", "Một phần cấu hình được chọn trên 6 instance thuộc bộ chính; phần còn lại chọn ngoài bộ chính nhưng vẫn nằm trong bộ 112."),
         ("Giả định mô hình", "Giờ đóng depot không là ràng buộc cứng (12/3120 điểm về muộn); drone không tốn năng lượng khi chờ / phục vụ; "
                              "f₂ cộng kWh diesel với kWh điện; biến thể A dùng hệ số đường vòng 1.0.")]
 for k, (h, b) in enumerate(lims):
@@ -817,7 +1005,7 @@ text(s, 7.1, 1.2, 5.55, 5.0, [
     {"text": "Hướng phát triển", "size": 19, "bold": True, "color": NAVY, "space": 10},
     {"text": "Thu hẹp khoảng cách ở đầu makespan: Spread theo cận dưới, ε-SP với τ dưới makespan hiện có", "bullet": True, "size": 17, "space": 10},
     {"text": "Chạy theo giao thức đầy đủ (600 s, 30 lần) và bộ Homberger 200+ khách", "bullet": True, "size": 17, "space": 10},
-    {"text": "Ablation đầy đủ cho v4", "bullet": True, "size": 17, "space": 10},
+    {"text": "Ablation đầy đủ cho cấu hình có Spread", "bullet": True, "size": 17, "space": 10},
     {"text": "Mở rộng sang môi trường động / bất định (thời tiết, đường bị cắt thay đổi) — hướng được review nhấn mạnh", "bullet": True, "size": 17, "space": 0}])
 notes(s, "Tóm tắt kết luận và các hướng tiếp theo.")
 

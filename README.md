@@ -2,6 +2,29 @@
 
 **Định tuyến xe tải-drone đa mục tiêu với điểm hẹn linh hoạt, sạc từng phần và cửa sổ thời gian mềm**
 
+## Nhánh này: NSALNS
+
+Repo được chia thành 5 nhánh, mỗi nhánh một thuật toán. Mô hình, dữ liệu, simulator
+(`truck_drone/model.py`, `truck_drone/encoding.py`) và các script đánh giá giống nhau ở cả 5 nhánh.
+
+| Nhánh | Thuật toán |
+|---|---|
+| `algo/prism-hgs` | PRISM-HGS (thuật toán chính) |
+| `algo/nsga2` | NSGA-II |
+| `algo/nsga3` | NSGA-III |
+| `algo/moead` | MOEA/D |
+| `algo/nsalns` | NSALNS (Peng et al., 2025) |
+
+Nhánh này chứa **NSALNS**: `truck_drone/nsalns.py`. Mô tả chi tiết: [docs/nsalns.md](docs/nsalns.md).
+
+Nguồn: Peng, Zhang, Tanksale, Yu (2025), ESWA 291:128503, doi:10.1016/j.eswa.2025.128503.
+
+```bash
+PYTHONPATH=. python3 scripts/run_experiments.py --config config/experiment_v4.json \
+  --algorithms NSALNS --out results/run1
+python3 -m unittest discover -s tests -v
+```
+
 ## Tổng quan bài toán
 
 - **M** cặp xe tải-drone; mỗi xe tải mang chính xác một drone
@@ -23,17 +46,18 @@ mo-truck-drone-benchmark/
     output_format.md           # Định dạng đầu ra cho mặt trận Pareto
     algorithms.md              # Các thuật toán so sánh kèm tài liệu tham khảo
     evaluation.md              # Chỉ số đánh giá và quy trình thực nghiệm
+  data/solomon/                # 56 file gốc của Solomon, không sửa
   instances/                   # 112 bộ test (56 cơ sở x 2 biến thể)
     C101_A.json ... RC208_B.json
   scripts/
     evaluate.py                # Tính HV, IGD+, epsilon indicator
     validate_solution.py       # Kiểm tra tính khả thi của lời giải
-    generate_instances.py      # Sinh bộ test (để tái tạo)
+    generate_instances.py      # Dựng bộ test từ data/solomon (để tái tạo)
 ```
 
 ## Bộ test
 
-56 instance kiểu Solomon với 100 khách hàng, chia thành 6 loại, mỗi loại có 2 biến thể:
+56 instance gốc của Solomon (1987) với 100 khách hàng, chia thành 6 loại, mỗi loại có 2 biến thể:
 
 | Loại | Số lượng | Phân bố không gian | Cửa sổ thời gian |
 |------|----------|--------------------|--------------------|
@@ -44,9 +68,11 @@ mo-truck-drone-benchmark/
 | RC1 (RC101-RC108) | 8 | Hỗn hợp (Mixed) | Hẹp (Tight) |
 | RC2 (RC201-RC208) | 8 | Hỗn hợp (Mixed) | Rộng (Wide) |
 
-**Biến thể A** (lợi thế tự nhiên của UAV): tất cả cạnh tồn tại; xe tải sử dụng hệ số đường vòng 1.3 lần khoảng cách Euclidean, drone bay theo đường Euclidean với tốc độ cao hơn (40 so với 30).
+Tọa độ, nhu cầu, cửa sổ thời gian, thời gian phục vụ, sức chứa và số xe (25) giữ nguyên như file của Solomon. Nguồn của từng tham số drone nằm ở mục 11 của `docs/problem_specification.md`.
 
-**Biến thể B** (bắt buộc dùng UAV): ~15% khách hàng không thể tiếp cận bằng xe tải (chỉ drone phục vụ được). Đây là các khách hàng drone-eligible gần depot nhất.
+**Biến thể A** (Solomon nguyên vẹn): xe tải tới được mọi khách hàng theo đường thẳng Euclid với tốc độ 30 km/h; drone bay với tốc độ 54 km/h.
+
+**Biến thể B** (có khách hàng chỉ UAV tới được): như A, nhưng 15 khách hàng drone-eligible, chọn ngẫu nhiên, bị cắt đường bộ và chỉ drone phục vụ được.
 
 ## Hướng dẫn nhanh
 
@@ -57,19 +83,10 @@ mo-truck-drone-benchmark/
 
 ## Thuật toán so sánh
 
-Xem `docs/algorithms.md` để biết danh sách đầy đủ kèm tài liệu tham khảo.
+Xem `docs/algorithms.md` (ở các nhánh baseline) để biết danh sách đầy đủ kèm tài liệu tham khảo.
 
-Đã triển khai **NSGA-II, NSGA-III và MOEA/D** trong `truck_drone/`, không cần
-thư viện ngoài. Xem [hướng dẫn triển khai và chạy](docs/baseline_implementation.md).
-
-```bash
-python3 -m truck_drone instances/R101_A.json --algorithm all
-python3 -m unittest discover -s tests -v
-```
-
-**Lưu ý dữ liệu:** với M=5 và sức chứa 200, cả 112 instance đều vượt tổng tải
-đội xe. Bộ giải báo `infeasible_precheck`, giữ nguyên dữ liệu và cấu hình theo
-đặc tả trong khi chờ nhóm quyết định; không xuất mặt trận khả thi giả.
+**Lưu ý dữ liệu:** số cặp mặc định lấy từ `fleet_size` của instance (25, như
+Solomon). Tham số `--M` chỉ dùng khi muốn thí nghiệm với đội xe khác.
 
 ## Chỉ số đánh giá
 

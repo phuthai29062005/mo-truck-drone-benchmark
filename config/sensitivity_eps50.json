@@ -1,0 +1,19 @@
+{
+  "label": "eps50",
+  "comment": "Sensitivity reference eps_L = 50 at 30 s: one C1, R2, RC1 instance, 3 seeds.",
+  "instances": [
+    "C101_A",
+    "R201_A",
+    "RC101_A"
+  ],
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "time_limit_seconds": 30,
+  "workers": 2,
+  "eps_L": 50.0,
+  "population_size": 100,
+  "prism_options": {}
+}

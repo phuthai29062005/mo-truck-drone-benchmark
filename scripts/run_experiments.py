@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 
 from truck_drone.model import Problem  # noqa: E402
 
-ALGORITHMS = ("NSGA-II", "NSGA-III", "MOEA/D", "PRISM-HGS")
+ALGORITHMS = ("NSGA-II", "NSGA-III", "MOEA/D", "PRISM-HGS", "NSALNS")
 
 
 def folder_name(algorithm):
@@ -51,6 +51,12 @@ def run_baseline(problem, algorithm, seed, budget, population):
     return optimize(problem, algorithm, population, 10 ** 9, budget, seed)
 
 
+def run_nsalns(problem, seed, budget):
+    # Peng et al. (2025) NSALNS, adapted to this model (see truck_drone/nsalns.py).
+    from truck_drone.nsalns import optimize
+    return optimize(problem, seed=seed, time_limit=budget)
+
+
 def job(task):
     algorithm, instance_path, seed, out_file, config = task
     if out_file.exists():
@@ -62,6 +68,8 @@ def job(task):
         budget = config["time_limit_seconds"]
         if algorithm == "PRISM-HGS":
             result = run_prism(problem, seed, budget, config.get("prism_options", {}))
+        elif algorithm == "NSALNS":
+            result = run_nsalns(problem, seed, budget)
         else:
             result = run_baseline(problem, algorithm, seed, budget, config["population_size"])
         result.update(instance=instance_path.stem, algorithm=algorithm, seed=seed,

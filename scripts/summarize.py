@@ -25,8 +25,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evaluate import epsilon_indicator, filter_nondominated, hypervolume_2d, igd_plus  # noqa: E402
 
 PROPOSED = "PRISM-HGS"
-ORDER = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D"]
+ORDER = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
 ALPHA = 0.05
+HV_MAX = 1.1 * 1.1        # reference point (1.1, 1.1) on objectives scaled to [0, 1]
 
 
 def load(folder):
@@ -85,6 +86,7 @@ def indicators(runs):
                              eps=epsilon_indicator(f, ref_n))
                 else:
                     r.update(hv=0.0, igd=math.inf, eps=math.inf)
+                r["hvn"] = r["hv"] / HV_MAX      # normalised HV in [0, 1]
     return references
 
 
@@ -126,6 +128,7 @@ def main():
     seeds = sorted({r["seed"] for v in runs.values() for rs in v.values() for r in rs})
     lines += [f"- Instance: {len(names)}; seed: {', '.join(map(str, seeds))}; thuật toán: {', '.join(algorithms)}.",
               "- Front tham chiếu của mỗi instance = các điểm không bị trội trong hợp mọi lần chạy của mọi thuật toán. HV: mỗi mục tiêu co về [0, 1] từ điểm lý tưởng của front tham chiếu tới giá trị tệ nhất mọi lần chạy tìm thấy, điểm tham chiếu (1.1, 1.1) (`docs/evaluation.md`). Cao hơn là tốt hơn, tối đa 1.21.",
+              "- HV chuẩn hoá = HV / 1.21, nằm trong [0, 1] (1 = front chứa điểm lý tưởng). Chỉ đổi thang đo: thứ hạng và kiểm định Wilcoxon giữ nguyên.",
               "- IGD+ và ε (cộng) so với front tham chiếu, mục tiêu co theo khoảng [lý tưởng, nadir] của front tham chiếu. Thấp hơn là tốt hơn. Trung bình chỉ trên các lần chạy có lời giải khả thi.",
               "- Ký hiệu cạnh baseline: `+` PRISM-HGS tốt hơn có ý nghĩa (Wilcoxon rank-sum hai phía, α = 0.05, theo HV), `−` kém hơn có ý nghĩa, `≈` không khác biệt có ý nghĩa.",
               ""]
@@ -165,6 +168,28 @@ def main():
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
     lines.append("")
 
+    lines += ["## HV chuẩn hoá theo instance (HV / 1.21, trong [0, 1]; trung bình ± độ lệch chuẩn)", ""]
+    lines.append("| Instance | " + " | ".join(algorithms) + " |")
+    lines.append("|---" * (len(algorithms) + 1) + "|")
+    for name in names:
+        means = {a: statistics.mean([r["hvn"] for r in runs[name][a]]) if runs[name].get(a) else -1 for a in algorithms}
+        best = max(means.values())
+        cells = []
+        for a in algorithms:
+            rs = runs[name].get(a, [])
+            if not rs:
+                cells.append("–")
+                continue
+            text = fmt([r["hvn"] for r in rs])
+            cells.append(f"**{text}**" if means[a] == best else text)
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    cells = []
+    for a in algorithms:
+        values = [r["hvn"] for n in names for r in runs[n].get(a, [])]
+        cells.append(f"{statistics.mean(values):.3f}" if values else "–")
+    lines.append("| Trung bình | " + " | ".join(cells) + " |")
+    lines.append("")
+
     if PROPOSED in algorithms:
         lines += ["## Thắng / hòa / thua của PRISM-HGS (Wilcoxon rank-sum trên HV, α = 0.05)", "",
                   "| So với | Thắng | Hòa | Thua |", "|---|---|---|---|"]
@@ -192,7 +217,7 @@ def main():
 
     for g in sorted(groups) + ["Tất cả"]:
         members = names if g == "Tất cả" else groups[g]
-        for key, label in (("hv", "HV"), ("igd", "IGD+")):
+        for key, label in (("hv", "HV"), ("hvn", "HV chuẩn hoá"), ("igd", "IGD+")):
             cells = []
             for a in algorithms:
                 values = [v for v in collect(members, a, key) if math.isfinite(v)]
@@ -239,7 +264,7 @@ def main():
         args.figures.mkdir(parents=True, exist_ok=True)
         lines += ["## Hình Pareto front", "",
                   "Mỗi thuật toán vẽ front của lần chạy có HV trung vị (không chọn seed tốt nhất). Đường xám là front tham chiếu.", ""]
-        markers = {"PRISM-HGS": "o", "NSGA-II": "s", "NSGA-III": "^", "MOEA/D": "D"}
+        markers = {"PRISM-HGS": "o", "NSGA-II": "s", "NSGA-III": "^", "MOEA/D": "D", "NSALNS": "v"}
         for name in args.plot:
             if name not in runs:
                 continue

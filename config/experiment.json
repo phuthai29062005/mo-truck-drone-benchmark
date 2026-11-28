@@ -1,0 +1,46 @@
+{
+  "label": "v1",
+  "comment": "Main comparison. 24 instances = 1st and 5th Solomon file of each family, variants A and B (fixed rule, chosen before any run). Same wall-clock budget for every algorithm, 6 parallel workers on an 8 performance-core Apple M4 Pro.",
+  "instances": [
+    "C101_A",
+    "C101_B",
+    "C105_A",
+    "C105_B",
+    "C201_A",
+    "C201_B",
+    "C205_A",
+    "C205_B",
+    "R101_A",
+    "R101_B",
+    "R105_A",
+    "R105_B",
+    "R201_A",
+    "R201_B",
+    "R205_A",
+    "R205_B",
+    "RC101_A",
+    "RC101_B",
+    "RC105_A",
+    "RC105_B",
+    "RC201_A",
+    "RC201_B",
+    "RC205_A",
+    "RC205_B"
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "time_limit_seconds": 60,
+  "workers": 6,
+  "eps_L": 50.0,
+  "population_size": 100,
+  "prism_options": {
+    "route_dp": true,
+    "dp_gate": true
+  },
+  "comment_prism": "v1 = PRISM-HGS with gated Route DP (chosen on 6 of the 24 instances, seeds 1-3, 30 s; see PROGRESS.md round 0)."
+}

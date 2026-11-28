@@ -10,23 +10,25 @@ Mỗi instance là một file JSON. Dưới đây là schema kèm mô tả các 
   "n_customers": 100,               // Số lượng khách hàng
   "variant": "A_natural" | "B_forced",  // Loại biến thể
   "depot": {
-    "x": 50.0,                       // Tọa độ x của depot
-    "y": 50.0                        // Tọa độ y của depot
+    "x": 40,                         // Tọa độ x của depot
+    "y": 50                          // Tọa độ y của depot
   },
-  "truck_capacity": 200,            // Q^T: tải trọng tối đa xe tải
-  "horizon": 230,                   // Horizon lập kế hoạch (due date của depot)
+  "truck_capacity": 200,            // Q^T: tải trọng tối đa xe tải (từ Solomon)
+  "fleet_size": 25,                 // M: số cặp xe tải-drone (từ Solomon)
+  "horizon": 1236,                  // Giờ đóng cửa kho của Solomon (chỉ mang tính mô tả)
 
   "customers": [                     // Mảng n_customers đối tượng
     {
       "id": 1,                       // ID khách hàng (đánh số từ 1)
-      "x": 12.6,                     // Tọa độ x
-      "y": 45.7,                     // Tọa độ y
-      "demand": 22,                  // d_i: nhu cầu (khối lượng)
-      "ready_time": 145,            // e_i: thời điểm phục vụ sớm nhất
-      "due_time": 173,              // l_i: thời điểm phục vụ muộn nhất mong muốn
-      "service_time": 9,            // s_i (dùng cho cả s_i^T và s_i^D)
-      "drone_eligible": false,      // true nếu khách hàng thuộc C^D
-      "truck_only": true,           // true nếu khách hàng BẮT BUỘC phục vụ bằng xe tải
+      "x": 45,                       // Tọa độ x
+      "y": 68,                       // Tọa độ y
+      "demand": 10,                  // d_i: nhu cầu (kg)
+      "ready_time": 912,            // e_i: thời điểm bắt đầu phục vụ sớm nhất (phút)
+      "due_time": 967,              // l_i: thời điểm bắt đầu phục vụ muộn nhất mong muốn (phút)
+      "service_time": 90,           // s_i^T: phục vụ bằng xe tải (phút)
+      "service_drone": 1.5,         // s_i^D: phục vụ bằng drone (phút)
+      "drone_eligible": true,       // true nếu khách hàng thuộc C^D
+      "truck_only": false,          // true nếu khách hàng BẮT BUỘC phục vụ bằng xe tải
       "forced_drone": false         // true nếu cạnh xe tải bị loại (chỉ biến thể B)
     }
     // ... (100 khách hàng)
@@ -42,19 +44,21 @@ Mỗi instance là một file JSON. Dưới đây là schema kèm mô tả các 
   ],
 
   "drone_params": {                  // Tham số drone và sạc
-    "drone_speed": 40.0,            // v_drone (đơn vị khoảng cách / đơn vị thời gian)
-    "truck_speed": 30.0,            // v_truck
-    "battery_max": 1.0,             // B_max (chuẩn hóa)
-    "battery_min": 0.1,             // B_min (dự trữ an toàn)
-    "charge_rate_stopped": 0.05,    // ρ_s (pin / đơn vị thời gian)
-    "charge_rate_moving": 0.02,     // ρ_m (pin / đơn vị thời gian)
-    "launch_time": 1.0,             // ℓ (đơn vị thời gian)
-    "recovery_time": 1.0,           // r (đơn vị thời gian)
-    "drone_payload_cap": 10,        // Q^D
-    "P0": 0.005,                    // Công suất cơ sở drone (không tải)
-    "alpha": 0.001,                 // Mức tăng công suất trên mỗi đơn vị tải trọng
-    "hover_power": 0.008,           // P_hover
-    "detour_factor": 1.3,           // Khoảng cách xe tải = detour_factor × Euclidean
+    "drone_speed": 1.8,             // v_drone (đơn vị khoảng cách / phút, = 15 m/s)
+    "truck_speed": 1.0,             // v_truck (đơn vị khoảng cách / phút, = 30 km/h)
+    "battery_max": 1.0,             // B_max (1.0 = 3.9688 kWh)
+    "battery_min": 0.2,             // B_min (dự trữ an toàn)
+    "charge_rate_stopped": 0.02058, // ρ_s (pin / phút, đầu vào)
+    "charge_rate_moving": 0.02058,  // ρ_m (pin / phút, đầu vào)
+    "eta_c": 0.81,                  // η_c: pin nhận được η_c × ρ
+    "launch_time": 1.0,             // ℓ (phút)
+    "recovery_time": 1.0,           // r (phút)
+    "drone_payload_cap": 30,        // Q^D (kg)
+    "P0": 0.03448,                  // Công suất cơ sở drone (pin / phút, không tải)
+    "alpha": 0.000702,              // Mức tăng công suất trên mỗi kg
+    "hover_power": 0.03448,         // P_hover (pin / phút)
+    "detour_factor": 1.0,           // Khoảng cách xe tải = detour_factor × Euclidean
+    "truck_energy_rate": 0.1121,    // Năng lượng xe tải (pin / đơn vị khoảng cách)
     "forced_drone_pct": 0.15        // Tỉ lệ khách hàng bắt buộc drone (biến thể B)
   },
 
@@ -92,9 +96,9 @@ def drone_energy(node_i, node_j, node_g, demand_j, hover_time, params):
     energy += params["hover_power"] * hover_time                  # lơ lửng
     return energy
 
-# Năng lượng xe tải (đơn giản hóa: tỉ lệ với khoảng cách):
+# Năng lượng xe tải (tỉ lệ với khoảng cách):
 def truck_energy(node_i, node_g, params):
-    return params["detour_factor"] * euclidean(node_i, node_g)
+    return params["truck_energy_rate"] * params["detour_factor"] * euclidean(node_i, node_g)
 ```
 
 ## Tham số bổ sung (không có trong file instance)
@@ -103,10 +107,10 @@ def truck_energy(node_i, node_g, params):
 
 | Tham số | Ký hiệu | Mặc định | Mô tả |
 |---------|----------|----------|-------|
-| Số cặp | M | 5 | Số cặp xe tải-drone |
+| Số cặp | M | theo instance (`fleet_size` = 25) | Số cặp xe tải-drone |
 | Giới hạn tardiness | eps_L | 50.0 | Tổng tardiness có trọng số tối đa |
 | Trọng số tardiness | w_i | 1.0 | Trọng số mỗi khách hàng (đồng nhất) |
-| Hiệu suất sạc | η_c | 1.0 | Hệ số hiệu suất sạc |
+| Hiệu suất sạc | η_c | theo instance (0.81) | Chỉ đặt khác khi thí nghiệm độ nhạy |
 | Pin ban đầu | B_k^0 | 1.0 | = B_max |
 
 ## Biến thể B: khách hàng bắt buộc drone

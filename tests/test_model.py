@@ -1,13 +1,18 @@
+"""Simulator, encoding and benchmark-data tests shared by every algorithm.
+
+Run: PYTHONPATH=. python3 -m unittest discover -s tests -v
+"""
+
 import copy
 import json
 import random
 import unittest
 from pathlib import Path
 
+from scripts.generate_instances import read_solomon
 from scripts.validate_solution import validate_front, validate_solution
-from truck_drone.algorithms import Individual, dominates, normalize, optimize, survival
 from truck_drone.encoding import Encoding
-from truck_drone.model import Evaluation, Problem
+from truck_drone.model import Problem
 
 
 def instance(variant="A_natural"):
@@ -41,14 +46,15 @@ class SimulationTests(unittest.TestCase):
         data["n_customers"] = 1
         return data
 
-    def test_hand_computed_truck_and_completion_tardiness(self):
+    def test_hand_computed_truck_and_start_tardiness(self):
         data = self.single()
         c = data["customers"][0]
-        c.update(ready_time=5, due_time=5, service_time=2, weight=3)
+        c.update(ready_time=5, due_time=4, service_time=2, weight=3)
         ev = Problem(data, 1).simulate([route([0, 1, 0])], schedule=True)
         self.assertEqual(ev.errors, [])
         self.assertEqual(ev.objectives, (8.0, 2.0))
-        self.assertEqual(ev.solution["tardiness"], 6)
+        # Service starts at 5, one unit after the deadline; the 2 units of service do not count.
+        self.assertEqual(ev.solution["tardiness"], 3)
 
     def test_hand_computed_flight_and_hover(self):
         data = self.single()
@@ -66,7 +72,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_drone_early_wait_and_truck_wait(self):
         data = self.single()
-        data["customers"][0].update(ready_time=10, due_time=10)
+        data["customers"][0].update(ready_time=10, due_time=9)
         ev = Problem(data, 1).simulate([route([0, 0], {0: 1})], schedule=True)
         seg = ev.solution["routes"][0]["segments"][0]
         self.assertEqual(ev.solution["makespan"], 13)
@@ -145,20 +151,7 @@ class SimulationTests(unittest.TestCase):
         self.assertTrue(validate_solution(data, {k:v for k,v in sol.items() if k != "routes"})[0])
 
 
-class AlgorithmTests(unittest.TestCase):
-    def test_all_algorithms_budget_repeatability_and_feasibility(self):
-        for variant in ("A_natural", "B_forced"):
-            p = Problem(instance(variant), n_pairs=2)
-            for algorithm in ("NSGA-II", "NSGA-III", "MOEA/D"):
-                with self.subTest(variant=variant, algorithm=algorithm):
-                    a = optimize(p, algorithm, 12, 61, 30, seed=7)
-                    b = optimize(p, algorithm, 12, 61, 30, seed=7)
-                    self.assertEqual(a["n_evaluations"], 61)
-                    self.assertEqual(a["status"], "ok")
-                    self.assertEqual(a["pareto_front"], b["pareto_front"])
-                    a.update(n_pairs=2)
-                    self.assertEqual(validate_front(p.instance, a)[0], [])
-
+class DataTests(unittest.TestCase):
     def test_encoding_variation_preserves_permutation_and_forced_mode(self):
         p, rng = Problem(instance("B_forced"), 2), random.Random(2)
         enc = Encoding(p)
@@ -173,30 +166,31 @@ class AlgorithmTests(unittest.TestCase):
         paths = list((Path(__file__).resolve().parents[1] / "instances").glob("*.json"))
         self.assertEqual(len(paths), 112)
         for path in paths:
-            p = Problem(json.loads(path.read_text()))
-            result = optimize(p, max_evaluations=100)
-            self.assertEqual(result["status"], "infeasible_precheck")
-            self.assertEqual(result["n_evaluations"], 0)
-            self.assertEqual(result["pareto_front"], [])
+            data = json.loads(path.read_text())
+            self.assertEqual(Problem(data).n_pairs, 25)
+            self.assertEqual(Problem(data).preflight(), [])
+            # One pair cannot carry the total demand of any Solomon instance.
+            self.assertNotEqual(Problem(data, 1).preflight(), [])
 
-    def test_constraint_selection_and_degenerate_normalization(self):
-        def ind(f, cv=0):
-            return Individual(None, Evaluation(dict(makespan=f[0], energy=f[1]), cv, []))
-        feasible, infeasible = ind((10, 10)), ind((1, 1), .1)
-        self.assertTrue(dominates(feasible, infeasible))
-        points = [ind((0, 5)), ind((1, 4)), ind((2, 3)), ind((3, 2)), ind((4, 1)), ind((5, 0)), ind((6, 6))]
-        for algo in ("NSGA-II", "NSGA-III"):
-            selected = survival(points, 4, algo, random.Random(4))
-            self.assertEqual(len(selected), 4)
-            self.assertNotIn(points[-1], selected)
-        self.assertEqual(normalize([(2, 2), (2, 2)]), [(0, 0), (0, 0)])
-        self.assertEqual(normalize([(1, 3), (3, 1)]), [(0, 1), (1, 0)])
+    def test_instances_keep_solomon_data(self):
+        root = Path(__file__).resolve().parents[1]
+        for path in (root / "instances").glob("*.json"):
+            data = json.loads(path.read_text())
+            fleet, capacity, rows = read_solomon(root / "data" / "solomon" / (data["name"].lower() + ".txt"))
+            self.assertEqual((data["fleet_size"], data["truck_capacity"], data["horizon"]), (fleet, capacity, rows[0][5]))
+            self.assertEqual((data["depot"]["x"], data["depot"]["y"]), (rows[0][1], rows[0][2]))
+            for c in data["customers"]:
+                self.assertEqual((c["x"], c["y"], c["demand"], c["ready_time"], c["due_time"], c["service_time"]),
+                                 tuple(rows[c["id"]][1:]))
 
-    def test_timeout(self):
-        result = optimize(Problem(instance(), 2), population_size=100,
-                          max_evaluations=100, time_limit=1e-9)
-        self.assertEqual(result["n_evaluations"], 0)
-        self.assertEqual(result["status"], "no_feasible_solution")
+    def test_variants_differ_only_in_variant(self):
+        for path in (Path(__file__).resolve().parents[1] / "instances").glob("*_A.json"):
+            a = json.loads(path.read_text())
+            b = json.loads(path.with_name(path.name.replace("_A.json", "_B.json")).read_text())
+            self.assertEqual((a.pop("variant"), b.pop("variant")), ("A_natural", "B_forced"))
+            self.assertEqual(a, b)
+            self.assertEqual(len(a["forced_drone_only"]), 15)
+            self.assertLessEqual(set(a["forced_drone_only"]), set(a["drone_eligible_set"]))
 
 
 if __name__ == "__main__":

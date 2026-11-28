@@ -23,10 +23,14 @@ class Evaluation:
 
 
 class Problem:
-    def __init__(self, instance, n_pairs=5, eps_L=50.0, truck_capacity=None,
-                 eta_c=1.0):
+    def __init__(self, instance, n_pairs=None, eps_L=50.0, truck_capacity=None,
+                 eta_c=None):
+        if n_pairs is None:
+            n_pairs = instance.get("fleet_size", 5)
         if n_pairs < 1 or eps_L < 0 or not math.isfinite(eps_L):
             raise ValueError("n_pairs must be positive and eps_L finite and nonnegative")
+        if eta_c is None:
+            eta_c = instance["drone_params"].get("eta_c", 1.0)
         if not 0 < eta_c <= 1:
             raise ValueError("eta_c must be in (0, 1]")
         self.instance = instance
@@ -67,12 +71,12 @@ class Problem:
         back = self.dist[customer, target] / p["drone_speed"]
         truck = self.dist[source, target] * p["detour_factor"] / p["truck_speed"]
         start = max(depart + p["launch_time"] + out, c["ready_time"])
-        complete = start + c["service_time"]
+        complete = start + c.get("service_drone", c["service_time"])
         duration = complete + back - depart
         hover = max(0.0, truck - duration)
         energy = ((p["P0"] + p["alpha"] * c["demand"]) * out +
                   p["P0"] * back + p["hover_power"] * hover)
-        return energy, hover, max(0.0, duration - truck), complete, max(truck, duration) + p["recovery_time"]
+        return energy, hover, max(0.0, duration - truck), start, max(truck, duration) + p["recovery_time"]
 
     def simulate(self, routes, *, schedule=False):
         """Recompute a plan. schedule=True constructs minimal/proactive charges.
@@ -112,8 +116,9 @@ class Problem:
                     load += c["demand"]
                     if i in self.forced:
                         errors.append(f"Forced drone customer {i} visited by truck")
-                    clock = max(clock, c["ready_time"]) + c["service_time"]
-                    tardiness += c.get("weight", 1.0) * max(0.0, clock - c["due_time"])
+                    start = max(clock, c["ready_time"])
+                    tardiness += c.get("weight", 1.0) * max(0.0, start - c["due_time"])
+                    clock = start + c["service_time"]
                 base_depart = clock
                 truck_duration = self.dist[i, g] * p["detour_factor"] / p["truck_speed"]
                 e = hover = wait = 0.0
@@ -151,8 +156,8 @@ class Problem:
                     else:
                         charge_time, charge = raw.get("charge_time", 0.0), raw.get("charge_amount", 0.0)
                     clock += charge_time
-                    e, hover, wait, complete, duration = self.flight(i, j, g, clock)
-                    tardiness += self.customers[j].get("weight", 1.0) * max(0.0, complete - self.customers[j]["due_time"])
+                    e, hover, wait, start, duration = self.flight(i, j, g, clock)
+                    tardiness += self.customers[j].get("weight", 1.0) * max(0.0, start - self.customers[j]["due_time"])
                     drone_energy += e
                     sorties += 1
                 else:
@@ -172,7 +177,7 @@ class Problem:
                 battery += charge - e
                 battery_excess += max(0.0, p["battery_min"] - battery)
                 clock += duration
-                truck_energy += self.dist[i, g] * p["detour_factor"]
+                truck_energy += self.dist[i, g] * p["detour_factor"] * p.get("truck_energy_rate", 1.0)
                 seg = {"type": raw["type"], "from": i, "to": g,
                        "depart_time": base_depart + charge_time, "arrive_time": clock,
                        "charge_time": charge_time, "charge_amount": charge,

@@ -83,7 +83,7 @@ Tìm kiếm cục bộ: 2-opt, or-opt, swap (trong/giữa tuyến), chuyển đ�
 | Số lượt đánh giá tối đa | 500.000 mỗi lần chạy |
 | Giới hạn thời gian | 600 giây mỗi lần chạy (instance 100 khách hàng) |
 | Kích thước quần thể (phương pháp GA) | 100 |
-| Số cặp M | 5 |
+| Số cặp M | `fleet_size` của instance (25) |
 | Giới hạn tardiness eps_L | 50.0 |
 | Kiểm định thống kê | Wilcoxon rank-sum, mức ý nghĩa 0.05 |
 

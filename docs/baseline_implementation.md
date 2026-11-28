@@ -7,17 +7,12 @@ dùng chung biểu diễn nghiệm, khởi tạo, toán tử và bộ mô phỏn
 Chưa thực hiện thí nghiệm 30 lần × 112 instance; chưa có kết luận về chất lượng
 hay thứ hạng các thuật toán trên dữ liệu thật.
 
-## Vấn đề trong benchmark hiện tại
+## Dữ liệu benchmark
 
-**112/112 instance không thể khả thi với M=5, Qᵀ=200.** Tổng nhu cầu mỗi instance
-vượt 1.000. Xe tải mang cả hàng giao bằng drone nên việc chuyển phương thức phục vụ
-không khắc phục được thiếu tải. Ví dụ R101 có tổng nhu cầu 2.083, cần ít nhất
-11 cặp nếu sức chứa vẫn là 200. Đây chỉ là cận dưới cần thiết, không bảo đảm khả thi
-về cửa sổ thời gian hay phân chia hàng hóa.
-
-Theo quyết định hiện tại, giữ nguyên đặc tả và dữ liệu, chờ nhóm chốt cấu hình.
-Precheck trả `status=infeasible_precheck`, `n_evaluations=0`, mặt trận rỗng và
-nguyên nhân. Mặt trận rỗng không phải kết quả tối ưu thành công.
+Instance được dựng từ dữ liệu gốc của Solomon. Số cặp mặc định và sức chứa lấy từ
+file instance (`fleet_size` = 25). Nếu đặt `--M` quá nhỏ so với tổng nhu cầu, precheck
+trả `status=infeasible_precheck`, `n_evaluations=0`, mặt trận rỗng và nguyên nhân.
+Mặt trận rỗng không phải kết quả tối ưu thành công.
 
 Các file A và B cùng tên chỉ khác trường `variant`; A vẫn chứa cờ và danh sách
 forced-drone của B do script sinh dữ liệu. Theo mô tả biến thể trong đặc tả,
@@ -27,11 +22,11 @@ Không sửa trực tiếp các file instance.
 ## Cấu trúc mã
 
 - `truck_drone/model.py`: khoảng cách, thời gian, năng lượng, tải hàng, pin,
-  đồng bộ và weighted completion tardiness; kiểm tra điều kiện cần trước khi chạy.
+  đồng bộ và tardiness có trọng số tính lúc bắt đầu phục vụ; kiểm tra điều kiện cần trước khi chạy.
 - `truck_drone/encoding.py`: mã hóa, khởi tạo, lai ghép, đột biến, sửa phân công,
   giải mã tuyến và lập lịch sạc.
-- `truck_drone/algorithms.py`: ba vòng lặp tiến hóa và archive khả thi dùng chung.
-- `truck_drone/__main__.py`: CLI chạy đơn/batch và xuất JSON đầy đủ tuyến.
+- `truck_drone/nsga3.py`: vòng lặp NSGA-III và archive khả thi. Ba baseline nằm ở ba nhánh `algo/nsga2`, `algo/nsga3`, `algo/moead`; mỗi file tự chứa đủ phần dùng chung (trước đây là `truck_drone/algorithms.py`), cho cùng kết quả với cùng seed.
+- `truck_drone/__main__.py`: CLI chạy NSGA-III đơn/batch và xuất JSON đầy đủ tuyến.
 - `scripts/validate_solution.py`: phát lại tuyến, kiểm tra vật lý và đối chiếu
   mục tiêu, thời gian, pin được khai báo.
 
@@ -102,14 +97,14 @@ Từ thư mục gốc repo:
 
 ```bash
 # Cấu hình đúng đặc tả; hiện sẽ báo infeasible_precheck vì thiếu tổng tải.
-python3 -m truck_drone instances/R101_A.json --algorithm all
+python3 -m truck_drone instances/R101_A.json
 
 # Một thuật toán, giới hạn ngân sách nhỏ để kiểm tra tích hợp.
-python3 -m truck_drone instances/R101_B.json --algorithm NSGA-III \
+python3 -m truck_drone instances/R101_B.json \
   --population 20 --evaluations 200 --time-limit 10 --output-dir results/smoke
 
 # Cú pháp batch đầy đủ, chỉ dùng sau khi nhóm chốt cấu hình khả thi.
-python3 -m truck_drone instances --algorithm all --runs 30 --seed 42 \
+python3 -m truck_drone instances --runs 30 --seed 42 \
   --population 100 --evaluations 500000 --time-limit 600
 ```
 
@@ -121,7 +116,7 @@ kết thúc trước thời gian; chạy dừng theo wall-clock có thể khác 
 
 Tham số `--M`, `--eps-L`, `--truck-capacity`, `--eta-c` hỗ trợ cấu hình thí nghiệm
 được nhóm quyết định sau này. Mọi giá trị được ghi vào file kết quả. Mặc định
-không đổi sức chứa trong instance. Không tự động tăng M hay sức chứa.
+lấy số cặp và sức chứa từ instance. Không tự động tăng M hay sức chứa.
 
 File xuất theo `results/{algorithm}/{algorithm}_{instance}_{run_id}.json`.
 `MOEA/D` được thay `/` bằng `_` trong đường dẫn để không tạo thư mục lồng nhầm.
@@ -144,7 +139,7 @@ Validator đọc M, eps_L, sức chứa và hiệu suất sạc từ metadata k�
 và `--eps_L` có thể ghi đè. Khác validator cũ, mục tiêu không có tuyến không đủ
 để chứng nhận khả thi. Từng segment phải khớp hai điểm dừng liên tiếp; kiểm tra
 phục vụ đúng một lần, tải drone/xe, cờ forced-drone, tốc độ sạc, giới hạn pin,
-thời gian đồng bộ, completion tardiness và mục tiêu tính lại.
+thời gian đồng bộ, tardiness tính lúc bắt đầu phục vụ và mục tiêu tính lại.
 
 Tests bao gồm kết quả tính tay, sạc từng phần, hiệu suất sạc, thời gian chờ sớm,
 hover, năng lượng, biến thể A/B, phát hiện trường dữ liệu bị sửa, toán tử bảo toàn

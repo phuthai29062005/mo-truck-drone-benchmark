@@ -1172,5 +1172,26 @@ sld.remove(thank)
 sld.append(thank)
 notes(prs.slides[len(prs.slides) - 1], "Cảm ơn. Sẵn sàng trả lời câu hỏi.")
 
+
+# ---------------------------------------------------------------- the team's own edits (v2copy.pptx, 29/11)
+def slide_title(slide):
+    for sh in slide.shapes:
+        if sh.has_text_frame and sh.text_frame.text.strip():
+            return sh.text_frame.text.strip()
+    return ""
+
+
+def find(title_text):
+    return next(el for el, sl in zip(list(sld), prs.slides) if slide_title(sl) == title_text)
+
+
+for gone in ("Vấn đề nghiên cứu", "Khoảng trống nghiên cứu và thuật toán nền"):   # deleted by the team
+    el = find(gone)
+    prs.part.drop_rel(el.rId)
+    sld.remove(el)
+moved = find("Đóng góp của nghiên cứu")      # moved by the team to section 04, after the PRISM-HGS diagram
+sld.remove(moved)
+find("Sơ đồ PRISM-HGS").addnext(moved)
+
 prs.save(OUT)
 print("saved", OUT, len(prs.slides), "slides")

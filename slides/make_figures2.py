@@ -144,17 +144,17 @@ def gap_spread():
             label="archive (front hiện có)")
     a, b = pts[2], pts[3]
     ax.add_patch(Rectangle((a[0], b[1]), b[0] - a[0], a[1] - b[1], color="#FBEAEC", zorder=1))
-    ax.text((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, "khe lớn nhất\n(ΔT × ΔE)", ha="center", va="center",
+    ax.text((a[0] + b[0]) / 2, b[1] - 2.0, "khe lớn nhất (ΔT × ΔE)", ha="center", va="top",
             fontsize=12, color=RED)
     for p in (a, b):
         ax.scatter(*p, s=200, facecolor="none", edgecolor=RED, lw=2, zorder=4)
-    ax.annotate("Gap: phá – sửa\ntừ 2 đầu mút", b, xytext=(8, 28), textcoords="offset points", fontsize=12,
+    ax.annotate("Gap: phá – sửa\ntừ 2 đầu mút", b, xytext=(-40, 40), textcoords="offset points", fontsize=12,
                 color=RED, fontweight="bold")
     m = pts[0]
     ax.annotate("", xy=(742, 136), xytext=(m[0] - 1, m[1] + 0.5),
                 arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=2.5, mutation_scale=20))
     ax.scatter(*m, s=200, facecolor="none", edgecolor=ORANGE, lw=2, zorder=4)
-    ax.text(741, 128, "Spread: từ lời giải\nmakespan nhỏ nhất,\nđẩy sang trái", fontsize=12, color=ORANGE,
+    ax.text(727, 128, "Spread: từ\nlời giải\nmakespan\nnhỏ nhất,\nđẩy sang trái", fontsize=12, color=ORANGE,
             fontweight="bold", va="top")
     ax.set_xlabel("makespan (phút)", fontsize=12)
     ax.set_ylabel("năng lượng (số pin)", fontsize=12)

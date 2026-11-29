@@ -3,8 +3,10 @@
 Run from the repository root:
     python3 slides/build_deck.py
 Input:  slides/_render/hust.pptx (copy of "HUST PPT Template 2020 ( Blue 16x9).pptx")
-Output: slides/PRISM-HGS_slides.pptx
-All numbers come from results/summary.md, results/summary_all112_v4.md and PROGRESS.md.
+Output: slides/PRISM-HGS_slides_v2.pptx (v1 kept as slides/PRISM-HGS_slides.pptx)
+Main-set numbers come from results/summary_main10_nsalns.md (5 algorithms, normalised HV = HV / 1.21);
+the wide set from results/summary_all112_v4.md; Route DP checks from PROGRESS.md.
+Figures: slides/make_figures2.py and slides/make_figures3.py.
 """
 import re
 
@@ -22,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 TEMPLATE = "slides/_render/hust.pptx"
-OUT = "slides/PRISM-HGS_slides.pptx"
+OUT = "slides/PRISM-HGS_slides_v2.pptx"     # v1 (PRISM-HGS_slides.pptx) is kept
 
 NAVY = RGBColor(0x00, 0x33, 0x66)
 RED = RGBColor(0xC0, 0x20, 0x34)
@@ -32,7 +34,8 @@ TINT = RGBColor(0xEE, 0xF2, 0xF7)
 REDTINT = RGBColor(0xFB, 0xEA, 0xEC)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 LINE = RGBColor(0xC9, 0xD2, 0xDE)
-BASE_COLORS = [RGBColor(0x7F, 0x8F, 0xA6), RGBColor(0xA9, 0xB7, 0xC9), RGBColor(0xD0, 0xD7, 0xE1)]
+BASE_COLORS = [RGBColor(0x5B, 0x65, 0x73), RGBColor(0x7F, 0x8F, 0xA6), RGBColor(0xA9, 0xB7, 0xC9),
+               RGBColor(0xD0, 0xD7, 0xE1)]
 FONT = "Arial"
 MONO = "Courier New"
 
@@ -340,7 +343,7 @@ box(s, 9.0, 1.05, 3.85, 5.14, fill=NAVY)
 text(s, 9.2, 1.25, 3.45, 4.8, [
     {"text": "Câu hỏi nghiên cứu", "size": 20, "bold": True, "color": WHITE, "space": 14},
     {"text": "Làm sao tìm được cả tập Pareto (makespan, năng lượng) tốt hơn NSGA-II, NSGA-III, MOEA/D "
-             "trong cùng thời gian chạy?", "size": 18, "color": WHITE, "space": 16},
+             "và NSALNS (Peng 2025) trong cùng thời gian chạy?", "size": 18, "color": WHITE, "space": 16},
     {"text": "→ Người điều phối chọn một phương án trên tập đó theo tình huống: cần nhanh hay cần tiết kiệm.",
      "size": 16, "color": RGBColor(0xCA, 0xDC, 0xFC), "space": 0},
 ])
@@ -353,7 +356,7 @@ contrib = [("Tách thứ tự khỏi cách phục vụ", "Cá thể chỉ là da
            ("Route DP", "Quy hoạch động gán nhãn tìm mọi phương án không bị trội cho một route cố định; "
                         "khớp simulator 100% (0 sai lệch / 1093 phương án)"),
            ("Outer Split", "Ghép front của từng route thành front của cả lời giải: một tập route cho trung bình "
-                           "13 điểm Pareto (baseline 2.1–2.5)"),
+                           "13 điểm Pareto (thuật toán so sánh: 1.8–2.5)"),
            ("Tìm kiếm có định hướng", "Trên archive Pareto: Gap lấp khe lớn nhất, Spread mở rộng đầu makespan, "
                                       "ε-SP master ghép lại các route tốt")]
 for k, (h, b) in enumerate(contrib):
@@ -393,30 +396,39 @@ rw2 = [RW_HEAD,
                            "branch-and-price-and-cut, gán nhãn hai chiều",
         "Cửa sổ thời gian; dùng thuật toán gán nhãn (Route DP cũng là gán nhãn)",
         "Gán nhãn dùng để giải mã trong thuật toán tiến hoá, cho front hai mục tiêu"],
+       ["Peng et al. 2025", "TDVRPD: tốc độ xe phụ thuộc giờ; m xe tải, mỗi xe 1 drone; đa mục tiêu; NSALNS",
+        "Nhiều cặp xe – drone; tìm cả front Pareto bằng ALNS có sắp xếp không trội",
+        "Thêm cửa sổ thời gian, pin, điểm hạ linh hoạt. NSALNS được cài lại làm thuật toán so sánh"],
        ["Bài này", "M cặp xe tải – drone · 2 mục tiêu (makespan, năng lượng) · điểm hạ linh hoạt · sạc từng phần · "
                    "cửa sổ thời gian mềm · khách chỉ drone tới được · PRISM-HGS", "", ""]]
 RW_W = [2.1, 3.65, 3.2, 3.4]
 for part, rows in enumerate([rw1, rw2]):
     s = content("Các nghiên cứu liên quan (%d/2)" % (part + 1))
-    tbl = table(s, 0.5, 1.0, 12.35, rows, RW_W, size=16, head_size=16, row_h=1.2, head_h=0.5,
-                bold_first_col=True, highlight=[4] if part == 1 else None)
-    if part == 1:
-        origin = tbl.cell(4, 1)
-        origin.merge(tbl.cell(4, 3))
+    if part == 0:
+        tbl = table(s, 0.5, 1.0, 12.35, rows, RW_W, size=16, head_size=16, row_h=1.2, head_h=0.5,
+                    bold_first_col=True)
+    else:
+        tbl = table(s, 0.5, 0.95, 12.35, rows, RW_W, size=15, head_size=16, row_h=1.0, head_h=0.45,
+                    bold_first_col=True, highlight=[5])
+        tbl.rows[5].height = Inches(0.78)
+        origin = tbl.cell(5, 1)
+        origin.merge(tbl.cell(5, 3))
         for r in origin.text_frame.paragraphs[0].runs:
             r.font.bold = True
             r.font.color.rgb = RED
-    source(s, "Mô tả công trình theo Wang et al. 2025 (Appl. Sci. 15, 9803), tài liệu [10], [13], [19], [21], [22], [42], [46].")
+    source(s, "Mô tả công trình theo Wang et al. 2025 (Appl. Sci. 15, 9803), tài liệu [10], [13], [19], [21], [22], [42], [46]"
+              + ("." if part == 0 else "; Peng et al. 2025 đọc từ toàn văn (Expert Syst. Appl. 291, 128503)."))
     notes(s, "Mỗi dòng: bài toán và phương pháp của công trình, điểm chung với bài này, và bài này khác ở đâu. "
              + ("Bốn công trình đầu: từ FSTSP tới năng lượng drone." if part == 0 else
-                "Dòng cuối tóm tắt bài này: gộp các ràng buộc mà các công trình trước xét riêng lẻ."))
+                "Peng 2025 là công trình gần nhất có dùng thuật toán đa mục tiêu chuyên biệt (NSALNS); nhóm cài lại "
+                "NSALNS để so sánh. Dòng cuối tóm tắt bài này: gộp các ràng buộc mà các công trình trước xét riêng lẻ."))
 
 s = content("Khoảng trống nghiên cứu và thuật toán nền")
 text(s, 0.5, 1.0, 6.4, 0.5, [{"text": "Khoảng trống", "size": 19, "bold": True, "color": RED, "space": 0}])
 gaps = ["Không công trình nào ở trên xét cùng lúc: hai mục tiêu thời gian – năng lượng, điểm hạ linh hoạt, "
         "sạc từng phần, cửa sổ thời gian và khách chỉ drone tới được",
-        "Công trình đa mục tiêu (Lu 2022) tối ưu thời gian và công bằng; phương pháp chính xác (SOCP, "
-        "branch-and-price) cho một lời giải theo một hàm mục tiêu, không cho cả tập Pareto",
+        "Công trình đa mục tiêu (Lu 2022, Peng 2025) không có điểm hạ linh hoạt, pin và cửa sổ thời gian cùng lúc; "
+        "phương pháp chính xác (SOCP, branch-and-price) cho một lời giải, không cho cả tập Pareto",
         "MOEA tổng quát mã hoá cả quyết định phục vụ (xe tải / drone, điểm hạ, mức sạc) vào nhiễm sắc thể → "
         "lai ghép và đột biến dễ phá vỡ tính khả thi"]
 for k, g in enumerate(gaps):
@@ -434,10 +446,11 @@ text(s, 7.45, 1.2, 5.25, 4.95, [
     {"runs": [("NSGA-II", {"bold": True}), (" — Deb et al. 2002", {})], "bullet": True, "size": 15},
     {"runs": [("NSGA-III", {"bold": True}), (" — Deb & Jain 2014", {})], "bullet": True, "size": 15},
     {"runs": [("MOEA/D", {"bold": True}), (" — Zhang & Li 2007", {})], "bullet": True, "size": 15},
+    {"runs": [("NSALNS", {"bold": True}), (" — Peng et al. 2025 (cài lại, cùng dạng bài toán)", {})], "bullet": True, "size": 15},
 ])
 notes(s, "Khoảng trống: chưa có công trình gộp đủ các ràng buộc thực tế với hai mục tiêu thời gian – năng lượng, "
          "và cách mã hoá của MOEA tổng quát khó giữ khả thi. PRISM-HGS dựa trên HGS, Split, ALNS và SREX; "
-         "baseline là NSGA-II, NSGA-III và MOEA/D.")
+         "so sánh với ba MOEA tổng quát (NSGA-II, NSGA-III, MOEA/D) và một thuật toán chuyên biệt (NSALNS).")
 
 # ================================================================ 03
 divider("03", "Bài toán nghiên cứu", "Định tuyến xe tải – drone hai mục tiêu với điểm hạ linh hoạt, sạc từng phần, cửa sổ thời gian mềm")
@@ -463,7 +476,7 @@ notes(s, "Điểm hạ linh hoạt: 10 điểm trong mỗi instance, toạ độ
 
 s = content("Mô hình hai mục tiêu")
 objs = [("f_{1} — Makespan", "eq_f1", "A_{k,H}: thời điểm xe k về lại depot (H: điểm dừng cuối)"),
-        ("f_{2} — Tổng năng lượng (số pin đầy, 1 = 3.97 kWh)", "eq_f2",
+        ("f_{2} — Năng lượng (đơn vị: pin đầy, 3.97 kWh)", "eq_f2",
          "E^{T}: xe tải, theo quãng đường · E^{D}: một chuyến drone · η_{c} = 0.81")]
 for k, (h, eqn, cap) in enumerate(objs):
     x = 0.5 + k * 6.25
@@ -486,8 +499,9 @@ for k, (h, eqs, cap) in enumerate(cons):
         yy += hh + 0.06
     if cap:
         text(s, x + 0.15, y + 1.0, 5.7, 0.38, [{"text": cap, "size": 12, "color": MUTED, "space": 0}])
-source(s, "Ký hiệu: k xe, h điểm dừng; u_{k,h} = 1 nếu chặng h có chuyến drone; Δ^{T}, Δ^{D}: thời gian chặng của xe và của drone; "
-          "ρ: tốc độ sạc (1C); c: thời gian dừng sạc; r = 1 phút thu hồi.")
+source(s, "Ký hiệu: k xe, h điểm dừng; u_{k,h} = 1 nếu chặng h có chuyến drone; D_{k,h}: lúc rời điểm h; Δ^{T}, Δ^{D}: thời gian chặng "
+          "của xe / drone; B_{k,h}: pin lúc rời h; q_{k,h}: lượng sạc thêm; ρ: tốc độ sạc (1C); c: thời gian dừng sạc; "
+          "τ^{T}: thời gian xe chạy chặng h; r = 1 phút thu hồi. f_{2} quy diesel ra kWh rồi chia 3.97 kWh.")
 notes(s, "f1 là makespan, f2 là tổng năng lượng. Năng lượng drone tuyến tính theo tải (Dorling 2017), "
          "bay bằng và lơ lửng cùng công suất. Bên đến điểm hạ trước phải chờ: H là drone lơ lửng chờ, W là xe chờ. "
          "Pin phải đủ cho chuyến bay cộng mức an toàn 20%; lượng sạc bị giới hạn bởi thời gian drone ở trên xe.")
@@ -551,7 +565,7 @@ notes(s, "Điểm khác biệt cốt lõi: thuật toán tiến hoá chỉ tìm 
 
 s = content("Sơ đồ PRISM-HGS")
 flow = [("Quần thể", "100 cá thể\n(danh sách route)"),
-        ("Chọn bước", "HGS 65% · ALNS 20%\nGap 10% · Spread 5%"),
+        ("Chọn cách sinh con", "HGS 65% · ALNS 20%\nGap 10% · Spread 5%"),
         ("Giải mã", "tham lam → khả thi?\n→ Route DP + Outer Split"),
         ("Archive Pareto", "lời giải không bị trội\n(cả front của Route DP)")]
 xs = [0.5, 3.7, 6.9, 10.1]
@@ -572,28 +586,46 @@ arrow(s, 11.25, 3.35, 11.25, 4.0)
 arrow(s, 11.75, 4.0, 11.75, 3.35)
 box(s, 0.5, 4.05, 9.25, 1.95)
 text(s, 0.7, 4.15, 8.9, 1.8, [
-    {"text": "Vòng phản hồi", "size": 17, "bold": True, "color": NAVY, "space": 6},
-    {"text": "Con của HGS / ALNS thay cá thể thua trong tournament nếu tốt hơn", "bullet": True, "size": 16, "space": 8},
-    {"text": "Gap và Spread lấy điểm xuất phát từ archive (khe lớn nhất; lời giải makespan nhỏ nhất)", "bullet": True, "size": 16, "space": 8},
-    {"text": "Ngân sách: thời gian thực (60 s); dừng và trả về archive", "bullet": True, "size": 16, "space": 8}])
-notes(s, "Mỗi bước chọn một trong bốn kiểu sinh con, giải mã con, rồi đưa vào archive. Bộ giải mã chạy Route DP "
-         "chỉ khi bản giải mã tham lam khả thi. Mỗi 1000 bước, ε-SP master ghép lại các route tốt từ archive.")
+    {"text": "Vòng lặp (lặp tới hết 60 s, trả về archive)", "size": 17, "bold": True, "color": NAVY, "space": 6},
+    {"text": "HGS / ALNS: cha mẹ từ quần thể; con thay cá thể thua tournament nếu trội nó", "bullet": True, "size": 15, "space": 5},
+    {"text": "Gap / Spread: xuất phát từ archive (khe lớn nhất; makespan nhỏ nhất)", "bullet": True, "size": 15, "space": 5},
+    {"text": "Mọi con sau khi giải mã đưa cả front của nó vào archive", "bullet": True, "size": 15, "space": 0}])
+notes(s, "Mỗi bước chọn một trong bốn cách sinh con, giải mã con, rồi đưa vào archive. Bộ giải mã chạy Route DP "
+         "chỉ khi bản giải mã tham lam khả thi. Mỗi 1000 bước, ε-SP master ghép lại các route tốt từ archive. "
+         "Slide sau liệt kê từng thành phần tiến hoá.")
+
+s = content("PRISM-HGS theo các thành phần của thuật toán tiến hoá")
+ea = [["Thành phần", "Trong PRISM-HGS"],
+      ["Biểu diễn", "Danh sách route: thứ tự khách của từng xe. Không có gene xe tải / drone, điểm hạ hay mức sạc"],
+      ["Khởi tạo", "100 cá thể: 4/5 sắp khách theo hạn cửa sổ thời gian (có nhiễu), 1/5 ngẫu nhiên; "
+                   "chèn tham lam vào route theo cửa sổ thời gian"],
+      ["Đánh giá", "Giải mã → front của cá thể. Cá thể mang điểm ít năng lượng nhất của front; "
+                   "các điểm còn lại vào archive"],
+      ["Chọn cha mẹ", "Tournament nhị phân: vi phạm nhỏ hơn thắng; cùng vi phạm thì makespan nhỏ hơn thắng"],
+      ["Lai ghép", "SREX (xác suất 0.3): ghép các route nguyên vẹn của hai cha mẹ, chèn lại khách bị thiếu"],
+      ["Đột biến", "relocate / swap / 2-opt*, chọn bằng bánh xe; điểm toán tử tăng khi con vào được archive"],
+      ["Thay thế", "Steady-state: con thay cá thể thua tournament nếu con trội Pareto nó "
+                   "(khi chưa khả thi: nếu vi phạm nhỏ hơn)"],
+      ["Đa mục tiêu", "Archive ngoài giữ mọi lời giải không bị trội; kết quả trả về là archive"]]
+table(s, 0.5, 1.0, 12.35, ea, [2.3, 10.05], size=15, head_size=16, row_h=0.6, head_h=0.45, bold_first_col=True)
+notes(s, "Bảng này trả lời câu hỏi: phần tiến hoá nằm ở đâu và xử lý hai mục tiêu thế nào. Quần thể chỉ dùng để "
+         "sinh con (chọn theo vi phạm rồi makespan); hai mục tiêu được giữ ở archive ngoài, và mỗi cá thể "
+         "đóng góp cả front của nó vào archive nhờ Route DP.")
 
 s = content("Route DP: giải mã tối ưu cho một route cố định")
-text(s, 0.5, 1.0, 7.4, 5.3, [
-    {"runs": [("Nhãn ", {"bold": True}), ("ℓ = (A thời điểm sẵn sàng, B pin, E năng lượng, L trễ)", {})], "size": 17, "space": 6},
-    {"runs": [("Trạng thái ", {"bold": True}), ("(p, v): đã xử lý p khách đầu, xe đang đứng ở v", {})], "size": 17, "space": 10},
-    {"text": "Bốn bước chuyển cho khách tiếp theo j", "size": 18, "bold": True, "color": NAVY, "space": 6},
-    {"runs": [("T", {"bold": True}), (": xe tải tới phục vụ j", {})], "bullet": True, "size": 17},
-    {"runs": [("D-C", {"bold": True}), (": drone phục vụ j, hạ ở khách kế tiếp", {})], "bullet": True, "size": 17},
-    {"runs": [("D-F", {"bold": True}), (": drone phục vụ j, hạ ở một điểm linh hoạt", {})], "bullet": True, "size": 17},
-    {"runs": [("F-jump", {"bold": True}), (": xe chạy tới điểm linh hoạt gần j rồi mới phóng", {})], "bullet": True, "size": 17, "space": 10},
-    {"runs": [("Trội ", {"bold": True}), ("(cùng trạng thái): A ≤, B ≥, E ≤, L ≤ → bỏ nhãn bị trội", {})], "size": 17, "space": 6},
-    {"runs": [("Giới hạn ", {"bold": True}), ("3 điểm linh hoạt gần nhất, ≤ 16 nhãn mỗi trạng thái (route > 15 khách: 2 và 8); có cache theo route", {})], "size": 17, "space": 0},
+text(s, 0.5, 0.95, 7.6, 0.45, [{"text": "Thứ tự khách cố định; với khách tiếp theo j có 4 cách phục vụ:",
+                                "size": 17, "bold": True, "color": NAVY, "space": 0}])
+picture(s, "slides/figs/route_dp_moves.png", 0.8, 1.4, w=7.0)
+text(s, 0.5, 4.62, 7.6, 1.7, [
+    {"runs": [("Nhãn ", {"bold": True}), ("ℓ = (A lúc sẵn sàng, B pin, E năng lượng, L trễ): một cách phục vụ "
+                                         "các khách đã xét", {})], "size": 16, "space": 6},
+    {"runs": [("Bỏ nhãn bị trội ", {"bold": True}), ("tại cùng nút: nhãn khác có A ≤, B ≥, E ≤, L ≤", {})], "size": 16, "space": 6},
+    {"runs": [("Giới hạn: ", {"bold": True}), ("3 điểm linh hoạt gần nhất, ≤ 16 nhãn mỗi nút "
+                                            "(route > 15 khách: 2 và 8); cache theo route", {})], "size": 16, "space": 0},
 ])
 stats = [("0", "sai lệch so với simulator trên 1093 phương án DP"),
-         ("136/172", "route: DP tốt hơn hẳn giải mã tham lam"),
-         ("13.0", "điểm mỗi front (baseline: 2.1–2.5)")]
+         ("136/172", "route (4 instance thử): front DP trội hẳn phương án tham lam; 36 route còn lại không kém hơn"),
+         ("13.0", "điểm mỗi front (thuật toán so sánh: 1.8–2.5)")]
 for k, (n, lab) in enumerate(stats):
     y = 1.05 + k * 1.75
     box(s, 8.3, y, 4.55, 1.55, fill=NAVY if k == 0 else TINT)
@@ -652,9 +684,9 @@ notes(s, "Mỗi route có front riêng từ Route DP. Outer Split ghép lần l�
          "muộn nhất quyết định, năng lượng và trễ thì cộng. Bỏ tổ hợp vượt ε_L và tổ hợp bị trội, giữ tối đa 64 điểm. "
          "Ví dụ: 3 × 2 = 6 tổ hợp, còn lại 4 điểm không bị trội.")
 
-s = content("Giải mã có cổng và khách chỉ drone")
-two = [("Giải mã có cổng", NAVY, ["Giải mã tham lam trước",
-                                  "Chỉ chạy Route DP khi bản tham lam khả thi → pha tìm khả thi vẫn nhanh",
+s = content("Giải mã hai tầng và khách chỉ drone")
+two = [("Giải mã hai tầng", NAVY, ["Tầng 1: giải mã tham lam (nhanh)",
+                                  "Tầng 2: chỉ khi bản tham lam khả thi mới chạy Route DP + Outer Split → pha tìm khả thi vẫn nhanh",
                                   "Cá thể vào quần thể = lời giải ít năng lượng nhất của front; các điểm còn lại vào archive"]),
        ("Khách chỉ drone (biến thể B)", RED, ["F-jump trong giải mã tham lam: xe chạy tới điểm linh hoạt gần khách rồi phóng",
                                               "Khi chèn lại khách: phạt 10^{5} cho mỗi khách chỉ drone bị đẩy vào vị trí "
@@ -668,9 +700,9 @@ for k, (h, col, body) in enumerate(two):
 box(s, 0.5, 5.2, 12.35, 1.05, fill=NAVY)
 text(s, 0.75, 5.25, 11.9, 0.95, [
     {"runs": [("Tác dụng đo được: ", {"bold": True}),
-              ("bỏ Route DP → HV 0.948 → 0.669;  bỏ xử lý khách chỉ drone → 0.847 (R202_B chỉ khả thi 1/3)", {})],
+              ("bỏ Route DP → HV chuẩn hoá 0.783 → 0.553;  bỏ xử lý khách chỉ drone → 0.700 (R202_B chỉ khả thi 1/3)", {})],
      "size": 16, "color": WHITE, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Cổng giúp không tốn thời gian chạy DP cho lời giải chưa khả thi. Với biến thể B, F-jump và hàm phạt "
+notes(s, "Tầng 1 lọc trước: không tốn thời gian chạy DP cho lời giải chưa khả thi. Số HV ở đây lấy từ thí nghiệm ablation (slide ablation). Với biến thể B, F-jump và hàm phạt "
          "giữ cho khách chỉ drone luôn tới được.")
 
 s = content("Các bước tìm kiếm")
@@ -694,8 +726,8 @@ notes(s, "Bốn kiểu bước: HGS là chính; ALNS phá và sửa; Gap lấp k
          "makespan nhỏ. ε-SP master giải bài toán phủ tập trên pool route. Hai slide sau có mã giả.")
 
 s = content("Bước Gap và bước Spread")
-picture(s, "slides/figs/gap_spread.png", 0.45, 1.0, w=5.45)
-text(s, 0.5, 4.95, 5.4, 1.3, [
+picture(s, "slides/figs/gap_spread.png", 0.6, 0.95, w=5.15)
+text(s, 0.5, 5.05, 5.4, 1.25, [
     {"text": "Khe = diện tích hình chữ nhật giữa hai điểm liền kề của archive (sắp theo makespan). "
              "Gap lấp chỗ front còn thưa; Spread kéo front về phía makespan nhỏ.", "size": 14, "color": INK, "space": 0}])
 code(s, 6.1, 1.0, 6.75, 5.3, [
@@ -738,13 +770,13 @@ text(s, 8.25, 2.35, 4.45, 3.85, [
     {"text": "Ý nghĩa", "size": 18, "bold": True, "color": NAVY, "space": 8},
     {"text": "Ghép các route tốt tìm được ở những lời giải khác nhau thành một lời giải mới", "bullet": True, "size": 15, "space": 8},
     {"text": "Chặn makespan bằng τ, tối thiểu năng lượng → một điểm trên front (phương pháp ε-ràng buộc)", "bullet": True, "size": 15, "space": 8},
-    {"text": "Đo được: bỏ ε-SP, HV 0.948 → 0.939 → chỉ là thành phần phụ", "bullet": True, "size": 15, "space": 0}])
+    {"text": "Đo được: bỏ ε-SP, HV chuẩn hoá 0.783 → 0.776 → chỉ là thành phần phụ", "bullet": True, "size": 15, "space": 0}])
 text(s, 0.5, 5.0, 7.3, 1.25, [
     {"text": "Ω: pool route · x_{r} = 1 nếu chọn route r · mỗi khách thuộc đúng 1 route · tối đa M xe · "
              "tổng trễ ≤ ε_{L} · chỉ dùng route có T_{r} ≤ τ", "size": 14, "color": MUTED, "space": 0}])
 notes(s, "ε-SP master là một bài toán phủ tập: chọn một tập route từ pool sao cho mỗi khách được phủ đúng một lần, "
          "tối thiểu tổng năng lượng, với điều kiện mỗi route có thời gian không quá τ. Đây là thành phần phụ: "
-         "bỏ nó HV chỉ giảm từ 0.948 xuống 0.939.")
+         "bỏ nó HV chuẩn hoá chỉ giảm từ 0.783 xuống 0.776.")
 
 # ================================================================ 05
 divider("05", "Thiết kế thử nghiệm và đánh giá", "Cùng thời gian, cùng máy, nhiều seed, kiểm định thống kê")
@@ -755,16 +787,18 @@ setup = [("Instance", ["Bộ chính 24: file thứ 1 và 5 của mỗi họ C1, 
          ("Ngân sách", ["Cùng thời gian thực mỗi lần chạy: 60 s (bộ chính), 30 s (bộ rộng)",
                         "Cùng máy Apple M4 Pro, 6 tiến trình song song"]),
          ("Seed", ["10 seed (bộ chính), 5 seed (bộ rộng)", "Báo cáo mọi lần chạy, không chọn seed"]),
-         ("Baseline", ["NSGA-II, NSGA-III, MOEA/D", "Cùng simulator, mã hoá và toán tử dùng chung; không sửa code baseline"])]
+         ("Thuật toán so sánh", ["NSGA-II, NSGA-III, MOEA/D: cùng simulator, mã hoá và toán tử dùng chung",
+                                 "NSALNS (Peng 2025): cài lại theo bài báo; chỉ chạy bộ chính"])]
 for k, (h, body) in enumerate(setup):
     x, y = 0.5 + (k % 2) * 6.25, 1.1 + (k // 2) * 2.6
     card(s, x, y, 6.0, 2.35, h, [{"text": b, "bullet": True, "size": 17} for b in body], head_size=20)
 notes(s, "So sánh công bằng theo thời gian chạy vì PRISM-HGS có bước đắt hơn; số lần đánh giá vẫn được ghi lại "
-         "(PRISM-HGS khoảng 17 nghìn so với 118–142 nghìn của baseline trong 60 s).")
+         "(PRISM-HGS khoảng 17 nghìn so với 118–142 nghìn của ba MOEA và 199 nghìn của NSALNS trong 60 s). "
+         "NSALNS phải điều chỉnh vì bài gốc không có cửa sổ thời gian, pin và điểm hạ linh hoạt (docs/nsalns.md).")
 
 s = content("Chỉ số đánh giá")
 rows = [["Chỉ số", "Ý nghĩa", "Tốt hơn"],
-        ["HV (chuẩn hoá)", "Diện tích bị front trội tới điểm tham chiếu (1.1, 1.1); tối đa 1.21", "Cao"],
+        ["HV chuẩn hoá", "Diện tích bị front trội, chia cho giá trị tối đa → ∈ [0, 1]", "Cao"],
         ["IGD+", "Khoảng cách tới front tham chiếu (hợp mọi lần chạy của mọi thuật toán)", "Thấp"],
         ["ε cộng", "Dịch chuyển nhỏ nhất để front phủ front tham chiếu", "Thấp"],
         ["#ND", "Số lời giải không bị trội trong front", "Cao"],
@@ -776,7 +810,7 @@ text(s, 0.7, 5.55, 11.95, 0.65, [
     {"runs": [("Kiểm chứng độc lập: ", {"bold": True, "color": RED}),
               ("validator chạy lại mọi lời giải trong mọi front (pin, tải, đồng bộ, mục tiêu) — 0 lỗi", {})],
      "size": 15, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "HV là chỉ số chính, chuẩn hoá theo front tham chiếu của từng instance. Kiểm định Wilcoxon rank-sum trên HV "
+notes(s, "HV là chỉ số chính, chuẩn hoá theo front tham chiếu của từng instance và chia cho 1.21 để nằm trong [0, 1]. Kiểm định Wilcoxon rank-sum trên HV "
          "của từng instance. Mọi lời giải được chạy lại bằng một validator độc lập.")
 
 s = content("Hypervolume (HV): chỉ số chính")
@@ -785,7 +819,8 @@ box(s, 7.0, 1.05, 5.85, 5.2)
 text(s, 7.2, 1.2, 5.5, 4.95, [
     {"text": "Cách tính", "size": 18, "bold": True, "color": NAVY, "space": 8},
     {"text": "Chuẩn hoá mỗi mục tiêu về [0, 1] theo min / max của front tham chiếu (hợp mọi lần chạy của mọi thuật toán trên instance đó)", "bullet": True, "size": 16, "space": 8},
-    {"text": "HV = diện tích bị front trội, giới hạn bởi điểm tham chiếu (1.1, 1.1); tối đa 1.1 × 1.1 = 1.21", "bullet": True, "size": 16, "space": 8},
+    {"text": "HV = diện tích bị front trội, giới hạn bởi điểm tham chiếu (1.1, 1.1); chia cho 1.1 × 1.1 = 1.21 → HV chuẩn hoá ∈ [0, 1]", "bullet": True, "size": 16, "space": 8},
+    {"text": "HV chuẩn hoá = 1: front chứa điểm lý tưởng (tốt nhất cả hai mục tiêu)", "bullet": True, "size": 16, "space": 8},
     {"text": "HV lớn ⇔ front vừa sát gốc (tốt cả hai mục tiêu) vừa trải rộng", "bullet": True, "size": 16, "space": 8},
     {"text": "Lần chạy không có lời giải khả thi: front rỗng, HV = 0", "bullet": True, "size": 16, "space": 0}])
 notes(s, "Hình minh hoạ: front A (đỏ) trội một vùng lớn hơn front B (xám), nên HV của A lớn hơn. HV vừa thưởng "
@@ -795,32 +830,35 @@ notes(s, "Hình minh hoạ: front A (đỏ) trội một vùng lớn hơn front 
 divider("06", "Kết quả", "Bộ chính 24 instance × 10 seed × 60 s và bộ rộng 112 instance")
 
 s = content("Bộ chính: PRISM-HGS thắng ở 24/24 instance")
-big = [("24/24", "instance thắng có ý nghĩa so với mỗi baseline (0 hoà, 0 thua)", True),
-       ("1.137", "HV trung bình — NSGA-II 0.365 · NSGA-III 0.366 · MOEA/D 0.299", False),
-       ("239/240", "lần chạy có lời giải khả thi — baseline 209 · 207 · 193", False),
-       ("−45%", "năng lượng nhỏ nhất so với baseline tốt nhất (trung bình; 22–70%)", False),
-       ("13.0", "điểm mỗi front — baseline 2.1–2.5", False),
-       ("−1.9%", "makespan nhỏ nhất (trung bình; tệ nhất +1.0% ở R205_B)", False)]
+big = [("24/24", "instance thắng có ý nghĩa so với từng thuật toán trong 4 thuật toán (0 hoà, 0 thua)", True),
+       ("0.945", "HV chuẩn hoá trung bình — NSGA-II 0.334 · NSGA-III 0.334 · MOEA/D 0.282 · NSALNS 0.208", False),
+       ("239/240", "lần chạy có lời giải khả thi — NSGA-II 209 · NSGA-III 207 · MOEA/D 193 · NSALNS 188", False),
+       ("−42%", "năng lượng nhỏ nhất, so với thuật toán tốt nhất còn lại trên từng instance (trung bình; 22–70%)", False),
+       ("13.0", "điểm mỗi front — các thuật toán khác 1.8–2.5", False),
+       ("−1.9%", "makespan nhỏ nhất, cùng cách so (trung bình; tệ nhất +1.1% ở R205_B)", False)]
 for k, (n, lab, hl) in enumerate(big):
     x, y = 0.5 + (k % 3) * 4.18, 1.1 + (k // 3) * 2.6
     box(s, x, y, 3.95, 2.35, fill=NAVY if hl else TINT)
     text(s, x + 0.2, y + 0.15, 3.6, 2.1, [
-        {"text": n, "size": 48, "bold": True, "color": WHITE if hl else RED, "space": 4},
-        {"text": lab, "size": 16, "color": WHITE if hl else INK, "space": 0}])
-source(s, "24 instance × 10 seed × 60 s; Wilcoxon rank-sum trên HV, α = 0.05. Nguồn: results/summary.md.")
-notes(s, "PRISM-HGS thắng có ý nghĩa thống kê ở cả 24 instance. Ưu thế lớn nhất ở đầu năng lượng: thấp hơn "
-         "baseline tốt nhất 45% trung bình. Ở đầu makespan, PRISM-HGS ngang hoặc tốt hơn một chút, trừ R205.")
+        {"text": n, "size": 44, "bold": True, "color": WHITE if hl else RED, "space": 4},
+        {"text": lab, "size": 15, "color": WHITE if hl else INK, "space": 0}])
+source(s, "24 instance × 10 seed × 60 s; Wilcoxon rank-sum trên HV, α = 0.05. Nguồn: results/summary_main10_nsalns.md.")
+notes(s, "PRISM-HGS thắng có ý nghĩa thống kê ở cả 24 instance, so với từng thuật toán. Ưu thế lớn nhất ở đầu năng "
+         "lượng: năng lượng nhỏ nhất thấp hơn thuật toán tốt nhất còn lại 42% trung bình. Ở đầu makespan, PRISM-HGS "
+         "ngang hoặc tốt hơn một chút, trừ R205. NSALNS là thuật toán chuyên biệt nhưng yếu nhất ở đây: nó không có "
+         "toán tử đổi xe tải ↔ drone nên tập khách đi drone gần như cố định sau khởi tạo.")
 
 s = content("HV theo họ instance")
-fam = [("C1", 1.202, 1.197, 0.531, 0.150, 0.542, 0.102, 0.409, 0.155),
-       ("C2", 1.198, 1.187, 0.538, 0.202, 0.538, 0.185, 0.365, 0.093),
-       ("R1", 1.084, 1.065, 0.267, 0.214, 0.289, 0.231, 0.200, 0.114),
-       ("R2", 1.111, 1.113, 0.560, 0.464, 0.575, 0.457, 0.585, 0.449),
-       ("RC1", 1.155, 1.134, 0.540, 0.234, 0.510, 0.251, 0.422, 0.160),
-       ("RC2", 1.133, 1.068, 0.474, 0.209, 0.479, 0.231, 0.464, 0.169)]
+# HV chuẩn hoá, (A, B) per family, from results/summary_main10_nsalns.md
+fam = [("C1", 0.993, 0.990, 0.450, 0.127, 0.457, 0.086, 0.346, 0.136, 0.242, 0.077),
+       ("C2", 0.994, 0.981, 0.497, 0.167, 0.500, 0.153, 0.345, 0.077, 0.316, 0.000),
+       ("R1", 0.930, 0.888, 0.417, 0.223, 0.429, 0.237, 0.382, 0.145, 0.122, 0.156),
+       ("R2", 0.918, 0.920, 0.463, 0.384, 0.476, 0.378, 0.483, 0.371, 0.353, 0.379),
+       ("RC1", 0.960, 0.938, 0.515, 0.194, 0.495, 0.208, 0.440, 0.132, 0.209, 0.172),
+       ("RC2", 0.940, 0.882, 0.396, 0.173, 0.399, 0.191, 0.387, 0.140, 0.310, 0.157)]
 cd = CategoryChartData()
 cd.categories = [f[0] for f in fam]
-names = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D"]
+names = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
 for a, name in enumerate(names):
     cd.add_series(name, [round((f[1 + 2 * a] + f[2 + 2 * a]) / 2, 3) for f in fam])
 gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.5), Inches(1.0), Inches(8.3), Inches(5.3), cd)
@@ -833,11 +871,11 @@ ch.legend.position = XL_LEGEND_POSITION.BOTTOM
 ch.legend.include_in_layout = False
 ch.legend.font.size = Pt(13)
 ch.has_title = True
-ch.chart_title.text_frame.text = "HV trung bình (A và B), 10 seed × 60 s"
+ch.chart_title.text_frame.text = "HV chuẩn hoá trung bình (A và B), 10 seed × 60 s"
 for r in ch.chart_title.text_frame.paragraphs[0].runs:
     style_run(r, 14, INK, True)
 va = ch.value_axis
-va.maximum_scale = 1.3
+va.maximum_scale = 1.1
 va.minimum_scale = 0
 va.major_unit = 0.2
 va.has_major_gridlines = True
@@ -848,7 +886,7 @@ ca = ch.category_axis
 ca.tick_labels.font.size = Pt(13)
 ca.format.line.color.rgb = LINE
 plot = ch.plots[0]
-plot.gap_width = 60
+plot.gap_width = 50
 plot.overlap = -5
 for k, ser in enumerate(plot.series):
     ser.format.fill.solid()
@@ -864,24 +902,26 @@ ser0.data_labels.font.color.rgb = RED
 box(s, 9.1, 1.05, 3.75, 5.2)
 text(s, 9.3, 1.2, 3.4, 5.0, [
     {"text": "Đọc biểu đồ", "size": 17, "bold": True, "color": NAVY, "space": 8},
-    {"text": "PRISM-HGS cao nhất ở mọi họ (1.07–1.20)", "bullet": True, "size": 16, "space": 10},
-    {"text": "Biến thể B là nơi baseline yếu nhất: thường không tìm được lời giải khả thi (C1_B: HV 0.10–0.16)", "bullet": True, "size": 16, "space": 10},
-    {"text": "R2 (cửa sổ rộng) là họ baseline mạnh nhất (≈ 0.51)", "bullet": True, "size": 16, "space": 0}])
-notes(s, "Biểu đồ gộp biến thể A và B theo họ. Khoảng cách lớn nhất ở họ C và ở biến thể B, nơi baseline "
-         "khó giữ khả thi khi có khách chỉ drone tới được.")
+    {"text": "PRISM-HGS cao nhất ở mọi họ (0.91–0.99)", "bullet": True, "size": 16, "space": 10},
+    {"text": "Biến thể B là nơi các thuật toán khác yếu nhất: thường không tìm được lời giải khả thi "
+             "(C1_B: HV 0.08–0.14; NSALNS không khả thi lần nào ở C2_B)", "bullet": True, "size": 16, "space": 10},
+    {"text": "R2 (cửa sổ rộng) là họ các thuật toán khác mạnh nhất (0.37–0.43)", "bullet": True, "size": 16, "space": 0}])
+notes(s, "Biểu đồ gộp biến thể A và B theo họ. Khoảng cách lớn nhất ở họ C và ở biến thể B, nơi các thuật toán "
+         "khác khó giữ khả thi khi có khách chỉ drone tới được. Số liệu từng biến thể ở results/summary_main10_nsalns.md.")
 
 s = content("Hình dạng front Pareto")
-picture(s, "results/figures/main10_v4/pareto_C101_B.png", 0.6, 0.95, w=5.95)
-picture(s, "results/figures/main10_v4/pareto_R205_A.png", 6.8, 0.95, w=5.95)
+picture(s, "results/figures/main10_nsalns/pareto_C101_B.png", 0.6, 0.95, w=5.95)
+picture(s, "results/figures/main10_nsalns/pareto_R205_A.png", 6.8, 0.95, w=5.95)
 text(s, 0.5, 5.3, 12.35, 1.0, [
-    {"runs": [("C101_B: ", {"bold": True}), ("baseline chỉ có vài điểm năng lượng cao; NSGA-III không có lần chạy trung vị khả thi. ", {}),
-              ("R205_A: ", {"bold": True}), ("front PRISM-HGS dài và thấp; baseline nhỉnh hơn vài phút ở đầu makespan.", {})],
+    {"runs": [("C101_B: ", {"bold": True}), ("các thuật toán khác chỉ có vài điểm, năng lượng cao gấp 2.5–3 lần; lần chạy trung vị của NSGA-III và NSALNS không khả thi. ", {}),
+              ("R205_A: ", {"bold": True}), ("front PRISM-HGS dài và thấp; MOEA chỉ nhỉnh hơn vài phút ở đầu makespan; NSALNS cao nhất.", {})],
      "size": 14, "space": 0}])
 source(s, "Mỗi thuật toán vẽ lần chạy có HV trung vị (không chọn seed tốt nhất); đường xám là front tham chiếu.")
 notes(s, "Hai ví dụ. C101_B: PRISM-HGS tìm được lời giải năng lượng thấp hơn khoảng 3 lần. R205_A: front của "
-         "PRISM-HGS trải rộng, nhưng ở đầu makespan nhỏ nhất baseline vẫn tốt hơn vài phút.")
+         "PRISM-HGS trải rộng, nhưng ở đầu makespan nhỏ nhất các MOEA vẫn tốt hơn vài phút. Mỗi đường là lần chạy "
+         "có HV trung vị, không phải lần chạy tốt nhất.")
 
-s = content("Bộ rộng: 112 instance × 5 seed × 30 s")
+s = content("Bộ rộng: 112 instance × 5 seed × 30 s (so với 3 MOEA)")
 rows = [["So với", "Thắng", "Hoà", "Thua"],
         ["NSGA-II", "110", "2", "0"],
         ["NSGA-III", "111", "1", "0"],
@@ -890,21 +930,23 @@ table(s, 0.5, 1.1, 5.9, rows, [2.45, 1.15, 1.15, 1.15], size=16, head_size=16, r
 text(s, 0.5, 3.75, 5.9, 2.5, [
     {"text": "Hoà ở C104_A và RC206_B (PRISM-HGS khả thi 3/5)", "bullet": True, "size": 16, "space": 10},
     {"text": "Không có instance nào PRISM-HGS thua có ý nghĩa", "bullet": True, "size": 16, "space": 10},
-    {"text": "Validator: 0 lỗi trên 10 225 lời giải của PRISM-HGS", "bullet": True, "size": 16, "space": 0}])
-stats = [("1.095", "HV trung bình — 0.306 · 0.303 · 0.290"),
-         ("558/560", "lần chạy khả thi — 494 · 490 · 451"),
-         ("15/112", "instance baseline còn có lần chạy makespan nhỏ hơn mọi lần chạy của PRISM-HGS")]
+    {"text": "Validator: 0 lỗi trên 10 225 lời giải của PRISM-HGS", "bullet": True, "size": 16, "space": 10},
+    {"text": "NSALNS chưa chạy trên bộ rộng", "bullet": True, "size": 16, "space": 0}])
+stats = [("0.905", "HV chuẩn hoá trung bình — NSGA-II 0.253 · NSGA-III 0.250 · MOEA/D 0.240"),
+         ("558/560", "lần chạy khả thi — NSGA-II 494 · NSGA-III 490 · MOEA/D 451"),
+         ("15/112", "instance có một MOEA tìm được makespan nhỏ hơn mọi lần chạy của PRISM-HGS")]
 for k, (n, lab) in enumerate(stats):
     y = 1.1 + k * 1.75
     box(s, 6.85, y, 6.0, 1.55, fill=REDTINT if k == 2 else TINT)
     text(s, 7.05, y + 0.1, 5.6, 1.4, [{"text": n, "size": 36, "bold": True, "color": RED, "space": 0},
                                       {"text": lab, "size": 16, "color": INK, "space": 0}])
 notes(s, "Trên toàn bộ 112 instance kết quả giữ nguyên xu hướng. Điểm yếu còn lại: ở 15 instance cửa sổ rộng, "
-         "baseline dùng nhiều xe hơn nên có makespan nhỏ hơn.")
+         "MOEA dùng nhiều xe hơn nên có makespan nhỏ hơn. NSALNS mới chạy trên bộ chính.")
 
 s = content("Đóng góp từng thành phần (ablation)")
-abl = [("Bản đầy đủ (chưa có Spread)", 0.948), ("Bỏ Route DP", 0.669), ("Bỏ bước Gap", 0.582), ("Bỏ xử lý khách chỉ-drone", 0.847),
-       ("Bỏ ε-SP", 0.939), ("Bỏ ALNS", 0.967), ("Bỏ lai SREX", 0.967)]
+# raw HV of the ablation runs divided by 1.21 (normalised HV)
+abl = [("Cấu hình gốc (trước khi thêm Spread)", 0.783), ("Bỏ Route DP", 0.553), ("Bỏ bước Gap", 0.481),
+       ("Bỏ xử lý khách chỉ-drone", 0.700), ("Bỏ ε-SP", 0.776), ("Bỏ ALNS", 0.799), ("Bỏ lai SREX", 0.799)]
 cd = CategoryChartData()
 cd.categories = [a for a, _ in reversed(abl)]
 cd.add_series("HV", [v for _, v in reversed(abl)])
@@ -915,12 +957,12 @@ ch.font.size = Pt(13)
 ch.font.color.rgb = MUTED
 ch.has_legend = False
 ch.has_title = True
-ch.chart_title.text_frame.text = "HV trung bình, 10 instance ngoài bộ chính, seed 1–3, 30 s"
+ch.chart_title.text_frame.text = "HV chuẩn hoá, 10 instance ngoài bộ chính, seed 1–3, 30 s"
 for r in ch.chart_title.text_frame.paragraphs[0].runs:
     style_run(r, 14, INK, True)
 va = ch.value_axis
 va.minimum_scale = 0
-va.maximum_scale = 1.1
+va.maximum_scale = 1.0
 va.major_unit = 0.2
 va.has_major_gridlines = True
 va.major_gridlines.format.line.color.rgb = RGBColor(0xE3, 0xE7, 0xEC)
@@ -934,7 +976,7 @@ ser.format.fill.fore_color.rgb = BASE_COLORS[0]
 for idx, (name, v) in enumerate(reversed(abl)):
     pt = ser.points[idx]
     pt.format.fill.solid()
-    pt.format.fill.fore_color.rgb = NAVY if name.startswith("Bản") else (RED if v < 0.9 else BASE_COLORS[0])
+    pt.format.fill.fore_color.rgb = NAVY if name.startswith("Cấu hình") else (RED if v < 0.75 else BASE_COLORS[1])
 ser.data_labels.show_value = True
 ser.data_labels.number_format = "0.000"
 ser.data_labels.number_format_is_linked = False
@@ -944,34 +986,36 @@ ser.data_labels.font.color.rgb = INK
 box(s, 8.4, 1.05, 4.45, 5.2)
 text(s, 8.6, 1.2, 4.1, 5.0, [
     {"text": "Nhận xét", "size": 17, "bold": True, "color": NAVY, "space": 8},
-    {"text": "Route DP và bước Gap là hai thành phần quyết định", "bullet": True, "size": 16, "space": 9},
-    {"text": "Bỏ ALNS: HV nhỉnh hơn nhưng R202_B chỉ khả thi 1/3 → giữ", "bullet": True, "size": 16, "space": 9},
-    {"text": "Bỏ SREX: seed 1–6 cho 0.852 so với 0.859 — không khác biệt", "bullet": True, "size": 16, "space": 9},
-    {"text": "Spread đo riêng: 0.758 → 0.842 trên 10 instance dev, 4 thắng / 0 thua", "bullet": True, "size": 16, "space": 0}])
-notes(s, "Bỏ Route DP hoặc bước Gap làm HV giảm mạnh nhất. ε-SP và lai SREX đóng góp nằm trong nhiễu ở ngân sách này. "
+    {"text": "Route DP và bước Gap là hai thành phần quyết định (đỏ)", "bullet": True, "size": 15, "space": 8},
+    {"text": "Bỏ ALNS: HV nhỉnh hơn nhưng R202_B chỉ khả thi 1/3 → giữ", "bullet": True, "size": 15, "space": 8},
+    {"text": "Bỏ SREX: seed 1–6 cho 0.704 so với 0.710 — không khác biệt", "bullet": True, "size": 15, "space": 8},
+    {"text": "Spread đo riêng: 0.626 → 0.696 trên 10 instance dev, 4 thắng / 0 thua", "bullet": True, "size": 15, "space": 8},
+    {"text": "Front tham chiếu riêng của thí nghiệm này → không so trực tiếp với số ở bộ chính", "size": 13,
+     "color": MUTED, "italic": True, "space": 0}])
+notes(s, "Mỗi thanh là cấu hình gốc bỏ đi đúng một thành phần. Bỏ Route DP hoặc bước Gap làm HV giảm mạnh nhất. ε-SP và lai SREX đóng góp nằm trong nhiễu ở ngân sách này. "
          "Ablation chạy trên cấu hình chưa có bước Spread; Spread được đo riêng trên bộ dev.")
 
 s = content("Tốc độ hội tụ của PRISM-HGS")
-picture(s, "results/figures/main10_v4/convergence_prism.png", 0.5, 1.0, w=7.9)
+picture(s, "slides/figs/convergence_norm.png", 0.5, 1.0, w=7.9)
 box(s, 8.6, 1.05, 4.25, 5.2)
 text(s, 8.8, 1.2, 3.9, 5.0, [
     {"text": "Nhận xét", "size": 17, "bold": True, "color": NAVY, "space": 8},
     {"text": "Phần lớn HV đạt được trong 10–20 s đầu", "bullet": True, "size": 16, "space": 9},
     {"text": "Sau đó front tiếp tục được mở rộng chậm", "bullet": True, "size": 16, "space": 9},
-    {"text": "RC201_B chậm nhất: khó tìm lời giải khả thi (1/10 lần chạy không tìm được)", "bullet": True, "size": 16, "space": 9},
-    {"text": "Baseline không ghi lịch sử nên không vẽ được cùng hình", "bullet": True, "size": 16, "space": 0}])
-notes(s, "HV của archive theo thời gian, trung bình các seed. Thuật toán hội tụ nhanh; RC201_B là ca khó nhất.")
+    {"text": "RC201_B chậm nhất: khó tìm lời giải khả thi (1/10 lần chạy không tìm được), dừng ở ≈ 0.80", "bullet": True, "size": 16, "space": 9},
+    {"text": "Các thuật toán so sánh không ghi lịch sử nên không vẽ được cùng hình", "bullet": True, "size": 16, "space": 0}])
+notes(s, "HV chuẩn hoá của archive theo thời gian, trung bình 10 seed, 8 instance của bộ chính. Thuật toán hội tụ nhanh; RC201_B là ca khó nhất.")
 
 # ================================================================ 07
 divider("07", "Bình luận", "Vì sao hiệu quả, hạn chế và hướng phát triển")
 
 s = content("Vì sao PRISM-HGS vượt trội")
 why = [("Giải mã thay vì mã hoá",
-        "Route DP chọn tối ưu cách phục vụ cho mỗi route → một tập route cho cả front. Bỏ Route DP: HV 0.948 → 0.669."),
+        "Route DP chọn tối ưu cách phục vụ cho mỗi route → một tập route cho cả front. Bỏ Route DP: HV chuẩn hoá 0.783 → 0.553."),
        ("Giữ được khả thi",
-        "Chèn theo cửa sổ thời gian, F-jump và hàm phạt khách chỉ-drone → khả thi 99.6% so với 80–87% ở baseline."),
+        "Chèn theo cửa sổ thời gian, F-jump và hàm phạt khách chỉ-drone → khả thi 99.6% số lần chạy, các thuật toán khác 78–87%."),
        ("Tìm kiếm có định hướng trên archive",
-        "Gap lấp khe lớn nhất, Spread mở rộng đầu makespan. Mỗi bước đắt hơn (ít hơn ~7 lần số đánh giá) "
+        "Gap lấp khe lớn nhất, Spread mở rộng đầu makespan. Mỗi bước đắt hơn (số đánh giá ít hơn 7–11 lần) "
         "nhưng hiệu quả hơn trong cùng thời gian.")]
 for k, (h, b) in enumerate(why):
     y = 1.1 + k * 1.72
@@ -983,31 +1027,60 @@ notes(s, "Ba lý do chính. Quan trọng nhất là chuyển phần ràng buộc
          "toán tử di truyền phải tự giữ khả thi.")
 
 s = content("Hạn chế và mối đe doạ tính hợp lệ")
-lims = [("Đầu makespan", "Baseline dùng nhiều xe hơn vẫn có makespan nhỏ hơn ở 15/112 instance (ví dụ R211_A: 589 so với 521 phút)."),
-        ("Ngân sách thử nghiệm", "30–60 s × 5–10 seed, ngắn hơn giao thức 600 s × 30 lần; mới có Solomon 100 khách, chưa có Homberger."),
+lims = [("Đầu makespan", "MOEA dùng nhiều xe hơn vẫn có makespan nhỏ hơn ở 15/112 instance (ví dụ R211_A: 589 so với 521 phút)."),
+        ("Phạm vi thử nghiệm", "30–60 s × 5–10 seed, ngắn hơn giao thức 600 s × 30 lần; chỉ Solomon 100 khách. NSALNS là bản cài lại "
+                               "có điều chỉnh (bài gốc không có cửa sổ thời gian, pin) và mới chạy bộ chính."),
         ("Chọn cấu hình", "Một phần cấu hình được chọn trên 6 instance thuộc bộ chính; phần còn lại chọn ngoài bộ chính nhưng vẫn nằm trong bộ 112."),
         ("Giả định mô hình", "Giờ đóng depot không là ràng buộc cứng (12/3120 điểm về muộn); drone không tốn năng lượng khi chờ / phục vụ; "
                              "f₂ cộng kWh diesel với kWh điện; biến thể A dùng hệ số đường vòng 1.0.")]
 for k, (h, b) in enumerate(lims):
     x, y = 0.5 + (k % 2) * 6.25, 1.1 + (k // 2) * 2.6
-    card(s, x, y, 6.0, 2.35, h, [{"text": b, "size": 17}], head_color=RED, head_size=20)
-notes(s, "Báo cáo trung thực các điểm yếu: đầu makespan, ngân sách ngắn, cách chọn cấu hình và các giả định của mô hình.")
+    card(s, x, y, 6.0, 2.35, h, [{"text": b, "size": 16}], head_color=RED, head_size=20)
+notes(s, "Báo cáo trung thực các điểm yếu: đầu makespan, phạm vi thử nghiệm (kể cả NSALNS là bản cài lại), "
+         "cách chọn cấu hình và các giả định của mô hình.")
 
 s = content("Kết luận và hướng phát triển")
 box(s, 0.5, 1.05, 6.0, 5.2, fill=NAVY)
 text(s, 0.75, 1.2, 5.55, 5.0, [
     {"text": "Kết luận", "size": 19, "bold": True, "color": WHITE, "space": 10},
     {"text": "PRISM-HGS tách thứ tự khách khỏi quyết định phục vụ và giải phần sau bằng Route DP", "size": 18, "color": WHITE, "space": 14},
-    {"text": "Thắng có ý nghĩa NSGA-II, NSGA-III, MOEA/D ở 24/24 instance bộ chính và 110–111/112 instance bộ rộng", "size": 18, "color": WHITE, "space": 14},
-    {"text": "Lợi thế lớn nhất ở năng lượng (−45%) và ở biến thể có khách chỉ drone tới được", "size": 18, "color": WHITE, "space": 0}])
+    {"text": "Thắng có ý nghĩa NSGA-II, NSGA-III, MOEA/D và NSALNS ở 24/24 instance bộ chính; thắng 3 MOEA ở "
+             "110–111/112 instance bộ rộng, không thua instance nào", "size": 18, "color": WHITE, "space": 14},
+    {"text": "Lợi thế lớn nhất ở năng lượng (−42%) và ở biến thể có khách chỉ drone tới được", "size": 18, "color": WHITE, "space": 0}])
 box(s, 6.85, 1.05, 6.0, 5.2)
 text(s, 7.1, 1.2, 5.55, 5.0, [
     {"text": "Hướng phát triển", "size": 19, "bold": True, "color": NAVY, "space": 10},
     {"text": "Thu hẹp khoảng cách ở đầu makespan: Spread theo cận dưới, ε-SP với τ dưới makespan hiện có", "bullet": True, "size": 17, "space": 10},
-    {"text": "Chạy theo giao thức đầy đủ (600 s, 30 lần) và bộ Homberger 200+ khách", "bullet": True, "size": 17, "space": 10},
+    {"text": "Chạy theo giao thức đầy đủ (600 s, 30 lần), NSALNS trên bộ rộng và bộ Homberger 200+ khách", "bullet": True, "size": 17, "space": 10},
     {"text": "Ablation đầy đủ cho cấu hình có Spread", "bullet": True, "size": 17, "space": 10},
     {"text": "Mở rộng sang môi trường động / bất định (thời tiết, đường bị cắt thay đổi) — hướng được review nhấn mạnh", "bullet": True, "size": 17, "space": 0}])
 notes(s, "Tóm tắt kết luận và các hướng tiếp theo.")
+
+s = content("Tài liệu tham khảo")
+refs = [
+    "Deb K., Pratap A., Agarwal S., Meyarivan T. (2002). A fast and elitist multiobjective genetic algorithm: NSGA-II. IEEE TEVC 6(2).",
+    "Deb K., Jain H. (2014). An evolutionary many-objective optimization algorithm using reference-point-based "
+    "nondominated sorting approach (NSGA-III). IEEE TEVC 18(4).",
+    "Zhang Q., Li H. (2007). MOEA/D: A multiobjective evolutionary algorithm based on decomposition. IEEE TEVC 11(6).",
+    "Peng Y., Zhang C., Tanksale A., Yu D. Z. (2025). Multi-objective optimization for time-dependent vehicle routing "
+    "problem with drones. Expert Systems with Applications 291, 128503.",
+    "Vidal T., Crainic T. G., Gendreau M., Lahrichi N., Rei W. (2012). A hybrid genetic algorithm for multidepot and "
+    "periodic vehicle routing problems. Operations Research 60(3).",
+    "Prins C. (2004). A simple and effective evolutionary algorithm for the vehicle routing problem. C&OR 31(12).",
+    "Ropke S., Pisinger D. (2006). An adaptive large neighborhood search heuristic for the pickup and delivery problem "
+    "with time windows. Transportation Science 40(4).",
+    "Nagata Y., Kobayashi S. (2010). A memetic algorithm for the pickup and delivery problem with time windows using "
+    "selective route exchange crossover. PPSN XI.",
+    "Murray C. C., Chu A. G. (2015). The flying sidekick traveling salesman problem. Transp. Res. C 54.",
+    "Wang, Li, Yang, Peng (2025). UAV–ground vehicle collaborative delivery in emergency response: a review of key "
+    "technologies and future trends. Applied Sciences 15, 9803 (các công trình còn lại trong bảng lấy theo bài này).",
+    "Solomon M. M. (1987). Algorithms for the vehicle routing and scheduling problems with time window constraints. "
+    "Operations Research 35(2). Thông số drone: DJI FlyCart 30, DJI DB2000.",
+]
+text(s, 0.5, 0.95, 12.35, 5.4, [{"text": "[%d]  %s" % (k + 1, t), "size": 12.5, "color": INK, "space": 5}
+                                for k, t in enumerate(refs)])
+notes(s, "Tài liệu chính. Các công trình trong bảng nghiên cứu liên quan (Sacramento, Murray & Raj, Dukkanci, Lu, "
+         "Salama & Srinivas, Yin) được mô tả theo bài tổng quan của Wang et al. 2025.")
 
 # ---------------------------------------------------------------- move thank-you slide to the end
 sld = prs.slides._sldIdLst

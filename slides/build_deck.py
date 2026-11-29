@@ -292,20 +292,20 @@ notes(s, "Giới thiệu đề tài và các thành viên nhóm.")
 # ---------------------------------------------------------------- agenda
 s = content("Nội dung")
 items = ["Giới thiệu vấn đề nghiên cứu", "Các nghiên cứu liên quan", "Bài toán nghiên cứu",
-         "Hướng tiếp cận và đề xuất", "Thiết kế thử nghiệm và đánh giá", "Kết quả", "Bình luận"]
+         "Hướng tiếp cận và đề xuất", "Thử nghiệm và kết quả", "Bình luận"]
 for k, it in enumerate(items):
-    col, row = (0, k) if k < 4 else (1, k - 4)
-    x, y = 0.9 + col * 6.1, 1.45 + row * 1.2
+    col, row = (0, k) if k < 3 else (1, k - 3)
+    x, y = 0.9 + col * 6.1, 1.8 + row * 1.45
     badge(s, x, y, 0.72, "%02d" % (k + 1), fill=NAVY if k % 2 == 0 else RED, size=18)
     text(s, x + 0.95, y + 0.08, 4.9, 0.6, [{"text": it, "size": 22, "bold": True, "color": INK, "space": 0}],
          anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Bảy phần, theo đúng trình tự: vấn đề → nghiên cứu liên quan → bài toán → đề xuất → thử nghiệm → kết quả → bình luận.")
+notes(s, "Sáu phần, theo đúng trình tự: vấn đề → nghiên cứu liên quan → bài toán → đề xuất → thử nghiệm và kết quả → bình luận.")
 
 # ================================================================ 01
 divider("01", "Giới thiệu vấn đề nghiên cứu", "Giao hàng cứu trợ khi đường bộ bị cắt")
 
 s = content("Bối cảnh: giao hàng cứu trợ khi đường bộ bị cắt")
-text(s, 0.5, 1.1, 6.2, 5.1, [
+text(s, 0.5, 1.1, 6.2, 3.0, [
     {"runs": [("Xe tải ", {"bold": True, "color": NAVY}),
               ("chở được nhiều hàng nhưng không vào được vùng bị cô lập khi đường bộ bị cắt", {})],
      "bullet": True, "size": 18, "space": 16},
@@ -315,12 +315,19 @@ text(s, 0.5, 1.1, 6.2, 5.1, [
     {"runs": [("Kết hợp: ", {"bold": True, "color": NAVY}),
               ("xe tải chở drone tới gần, drone cất cánh từ xe giao hàng rồi hạ xuống để xe đón và sạc tiếp", {})],
      "bullet": True, "size": 18, "space": 16},
-    {"text": "Wang et al. (2025) tổng quan hướng phối hợp xe mặt đất – UAV trong ứng phó khẩn cấp; "
-             "bài này chọn bài toán định tuyến của hướng đó", "bullet": True, "size": 18, "space": 0},
+])
+box(s, 0.5, 4.2, 6.25, 2.05, fill=TINT)
+text(s, 0.65, 4.27, 6.0, 1.95, [
+    {"text": "Bài gốc của đề tài: Wang, Li, Yang, Peng (2025)", "size": 15, "bold": True, "color": NAVY, "space": 3},
+    {"text": "“UAV–Ground Vehicle Collaborative Delivery in Emergency Response: A Review of Key Technologies "
+             "and Future Trends”, Applied Sciences 15(17), 9803 (ĐH Đồng Tế, Thượng Hải)", "size": 13, "italic": True,
+     "space": 4},
+    {"text": "Đây là bài tổng quan, không có mô hình hay số liệu: hệ thống lại 8 hướng nghiên cứu về giao hàng khẩn "
+             "cấp bằng UAV. Nhóm chọn hướng thứ 5 (§2.5): định tuyến xe mặt đất phối hợp với UAV, rồi tự xây mô hình; "
+             "tham số lấy từ thông số thật (DJI FlyCart 30, các bài ở trang tài liệu tham khảo)", "size": 13, "space": 0},
 ])
 picture(s, "slides/figs/concept.png", 6.95, 1.15, w=5.9)
-source(s, "Nguồn: Wang, Li, Yang, Peng. UAV–Ground Vehicle Collaborative Delivery in Emergency Response: "
-          "A Review of Key Technologies and Future Trends. Appl. Sci. 2025, 15, 9803. Thông số drone: DJI FlyCart 30.")
+source(s, "Nguồn: Wang et al., Appl. Sci. 2025, 15(17), 9803, doi 10.3390/app15179803. Thông số drone: DJI FlyCart 30.")
 notes(s, "Đi thẳng vào vấn đề: khi đường bộ bị cắt, xe tải không vào được, drone thì chở ít và pin ngắn. "
          "Hình bên phải đọc theo 3 bước: (1) xe tải đi vòng từ depot, dừng ở một điểm và phóng drone; (2) con đường "
          "duy nhất vào vùng bị cô lập đã bị cắt (dấu X), nên chỉ drone bay qua được để giao cho khách ở đó; "
@@ -372,64 +379,48 @@ notes(s, "Bốn đóng góp về thuật toán. Quan trọng nhất là cách bi
 # ================================================================ 02
 divider("02", "Các nghiên cứu liên quan", "Điểm chung và khác biệt so với bài này")
 
-RW_HEAD = ["Công trình", "Bài toán và phương pháp", "Điểm chung với bài này", "Bài này khác ở"]
-rw1 = [RW_HEAD,
-       ["Murray & Chu 2015", "FSTSP: 1 xe tải + 1 drone; 2 mô hình MILP và 2 heuristic",
-        "Drone phóng từ xe, giao 1 khách rồi hạ ở điểm dừng sau; đồng bộ xe – drone",
-        "Nhiều cặp xe – drone; hai mục tiêu; cửa sổ thời gian; sạc từng phần"],
-       ["Sacramento et al. 2019", "VRP với drone: nhiều xe tải, mỗi xe 1 drone; ALNS; tới 100 khách",
-        "Nhiều cặp xe – drone, cỡ 100 khách; có bước phá – sửa (ALNS)",
-        "Tìm cả front Pareto; DP giải chính xác cách phục vụ của từng route"],
-       ["Murray & Raj 2020", "mFSTSP: 1 xe tải, nhiều drone; heuristic gồm 3 bài toán con",
-        "Ràng buộc đồng bộ phóng / thu hồi; tối thiểu thời gian hoàn thành",
-        "Nhiều xe, mỗi xe 1 drone; thêm mục tiêu năng lượng"],
-       ["Dukkanci et al. 2021", "ERDDP: năng lượng drone theo tốc độ bay; chọn điểm phóng; SOCP + CPLEX",
-        "Năng lượng drone tính tường minh; điểm phóng không phải khách",
-        "Tốc độ cố định, năng lượng theo tải; tìm cả front bằng thuật toán tiến hoá"]]
-rw2 = [RW_HEAD,
-       ["Lu et al. 2022", "m-HPDVRPD: 2 mục tiêu (thời gian lớn nhất, công bằng); HMOEAS; dữ liệu COVID-19",
-        "Đa mục tiêu; tiến hoá lai có tìm kiếm cục bộ; bối cảnh nhân đạo",
-        "Mục tiêu thứ hai là năng lượng; bài toán giao hàng (không nhận – giao)"],
-       ["Salama & Srinivas 2022", "Xe tải mang nhiều drone; phóng / thu hồi ở điểm ngoài khách; SA + VNS",
-        "Điểm hạ linh hoạt ngoài khách hàng",
-        "Hai mục tiêu; sạc từng phần; cửa sổ thời gian; khách chỉ drone"],
-       ["Yin et al. 2023", "Có cửa sổ thời gian; drone giao 1 hoặc nhiều khách mỗi chuyến; "
-                           "branch-and-price-and-cut, gán nhãn hai chiều",
-        "Cửa sổ thời gian; dùng thuật toán gán nhãn (Route DP cũng là gán nhãn)",
-        "Gán nhãn dùng để giải mã trong thuật toán tiến hoá, cho front hai mục tiêu"],
-       ["Peng et al. 2025", "TDVRPD: tốc độ xe phụ thuộc giờ; m xe tải, mỗi xe 1 drone; đa mục tiêu; NSALNS",
-        "Nhiều cặp xe – drone; tìm cả front Pareto bằng ALNS có sắp xếp không trội",
-        "Thêm cửa sổ thời gian, pin, điểm hạ linh hoạt. NSALNS được cài lại làm thuật toán so sánh"],
-       ["Bài này", "M cặp xe tải – drone · 2 mục tiêu (makespan, năng lượng) · điểm hạ linh hoạt · sạc từng phần · "
-                   "cửa sổ thời gian mềm · khách chỉ drone tới được · PRISM-HGS", "", ""]]
-RW_W = [2.1, 3.65, 3.2, 3.4]
-for part, rows in enumerate([rw1, rw2]):
-    s = content("Các nghiên cứu liên quan (%d/2)" % (part + 1))
-    if part == 0:
-        tbl = table(s, 0.5, 1.0, 12.35, rows, RW_W, size=16, head_size=16, row_h=1.2, head_h=0.5,
-                    bold_first_col=True)
-    else:
-        tbl = table(s, 0.5, 0.95, 12.35, rows, RW_W, size=15, head_size=16, row_h=1.0, head_h=0.45,
-                    bold_first_col=True, highlight=[5])
-        tbl.rows[5].height = Inches(0.78)
-        origin = tbl.cell(5, 1)
-        origin.merge(tbl.cell(5, 3))
-        for r in origin.text_frame.paragraphs[0].runs:
+RW = [["Công trình", "Nhiều xe tải", "2 mục tiêu (front Pareto)", "Cửa sổ thời gian", "Điểm hạ linh hoạt",
+       "Sạc pin từng phần", "Khách chỉ drone", "Phương pháp"],
+      ["Murray & Chu 2015 [9]", "✗", "✗", "✗", "✗", "✗", "✗", "MILP + heuristic"],
+      ["Sacramento et al. 2019 [10]", "✓", "✗", "✗", "✗", "✗", "✗", "ALNS"],
+      ["Salama & Srinivas 2022 [11]", "✗", "✗", "✗", "✓", "✗", "✗", "SA + VNS"],
+      ["Yin et al. 2023 [12]", "✓", "✗", "✓", "✗", "✗", "✗", "Branch-and-price-and-cut, gán nhãn"],
+      ["Peng et al. 2025 [4] (NSALNS)", "✓", "✓", "✗", "✗", "✗", "✗", "NSALNS (ALNS + sắp xếp không trội)"],
+      ["Bài này", "✓", "✓", "✓", "✓", "✓", "✓", "PRISM-HGS"]]
+s = content("Các nghiên cứu liên quan: giống ✓, khác ✗ so với bài này")
+tbl = table(s, 0.5, 1.0, 12.35, RW, [2.75, 1.15, 1.35, 1.15, 1.2, 1.2, 1.15, 2.4], size=15, head_size=14,
+            row_h=0.66, head_h=0.8, bold_first_col=True, highlight=[6])
+GREEN = RGBColor(0x1B, 0x7F, 0x3B)
+for i in range(1, len(RW)):
+    for j in range(1, 7):
+        cell = tbl.cell(i, j)
+        para = cell.text_frame.paragraphs[0]
+        para.alignment = PP_ALIGN.CENTER
+        for r in para.runs:
+            r.font.size = Pt(22)
             r.font.bold = True
-            r.font.color.rgb = RED
-    source(s, "Mô tả công trình theo Wang et al. 2025 (Appl. Sci. 15, 9803), tài liệu [10], [13], [19], [21], [22], [42], [46]"
-              + ("." if part == 0 else "; Peng et al. 2025 đọc từ toàn văn (Expert Syst. Appl. 291, 128503)."))
-    notes(s, "Mỗi dòng: bài toán và phương pháp của công trình, điểm chung với bài này, và bài này khác ở đâu. "
-             + ("Bốn công trình đầu: từ FSTSP tới năng lượng drone." if part == 0 else
-                "Peng 2025 là công trình gần nhất có dùng thuật toán đa mục tiêu chuyên biệt (NSALNS); nhóm cài lại "
-                "NSALNS để so sánh. Dòng cuối tóm tắt bài này: gộp các ràng buộc mà các công trình trước xét riêng lẻ."))
+            r.font.color.rgb = GREEN if RW[i][j] == "✓" else RED
+for j in range(1, 7):
+    tbl.cell(0, j).text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+for r in tbl.cell(6, 7).text_frame.paragraphs[0].runs:
+    r.font.bold = True
+    r.font.color.rgb = RED
+text(s, 0.5, 5.75, 12.35, 0.6, [{"runs": [
+    ("Mỗi công trình chỉ xét 1–2 yếu tố; ", {"bold": True, "color": NAVY}),
+    ("NSALNS (Peng 2025) là bài gần nhất (nhiều xe tải + front Pareto) nên nhóm cài lại để so sánh, "
+     "thêm vào đó cửa sổ thời gian, pin và điểm hạ của bài này.", {})], "size": 15, "space": 0}])
+source(s, "Mỗi cột: công trình có xét yếu tố đó (✓) hay không (✗). Số trong ngoặc là số thứ tự ở trang tài liệu tham khảo.")
+notes(s, "Đọc theo cột: Murray & Chu là bài gốc 1 xe tải + 1 drone; Sacramento mở rộng ra nhiều xe tải; Salama & Srinivas "
+         "đưa ra điểm hạ linh hoạt (điểm dừng không phải khách); Yin thêm cửa sổ thời gian và dùng thuật toán gán nhãn "
+         "giống Route DP; Peng 2025 tìm cả front Pareto bằng NSALNS. Không bài nào có đủ 6 yếu tố cùng lúc, "
+         "đó là chỗ bài này đóng góp. NSALNS là bài gần nhất nên được cài lại làm baseline.")
 
 s = content("Khoảng trống nghiên cứu và thuật toán nền")
 text(s, 0.5, 1.0, 6.4, 0.5, [{"text": "Khoảng trống", "size": 19, "bold": True, "color": RED, "space": 0}])
 gaps = ["Không công trình nào ở trên xét cùng lúc: hai mục tiêu thời gian – năng lượng, điểm hạ linh hoạt, "
         "sạc từng phần, cửa sổ thời gian và khách chỉ drone tới được",
-        "Công trình đa mục tiêu (Lu 2022, Peng 2025) không có điểm hạ linh hoạt, pin và cửa sổ thời gian cùng lúc; "
-        "phương pháp chính xác (SOCP, branch-and-price) cho một lời giải, không cho cả tập Pareto",
+        "Công trình đa mục tiêu (Peng 2025) không có điểm hạ linh hoạt, pin và cửa sổ thời gian; "
+        "phương pháp chính xác (branch-and-price, Yin 2023) cho một lời giải, không cho cả tập Pareto",
         "MOEA tổng quát mã hoá cả quyết định phục vụ (xe tải / drone, điểm hạ, mức sạc) vào nhiễm sắc thể → "
         "lai ghép và đột biến dễ phá vỡ tính khả thi"]
 for k, g in enumerate(gaps):
@@ -780,7 +771,7 @@ notes(s, "ε-SP master là một bài toán phủ tập: chọn một tập rout
          "bỏ nó HV chuẩn hoá chỉ giảm từ 0.783 xuống 0.776.")
 
 # ================================================================ 05
-divider("05", "Thiết kế thử nghiệm và đánh giá", "Cùng thời gian, cùng máy, nhiều seed, kiểm định thống kê")
+divider("05", "Thử nghiệm và kết quả", "Cùng thời gian, cùng máy, nhiều seed; bộ chính 24 instance và bộ rộng 112 instance")
 
 s = content("Thiết lập thử nghiệm")
 setup = [("Instance", ["Bộ chính 24: file thứ 1 và 5 của mỗi họ C1, C2, R1, R2, RC1, RC2 × (A, B); quy tắc chọn cố định trước khi chạy",
@@ -814,21 +805,25 @@ text(s, 0.7, 5.55, 11.95, 0.65, [
 notes(s, "HV là chỉ số chính, chuẩn hoá theo front tham chiếu của từng instance và chia cho 1.21 để nằm trong [0, 1]. Kiểm định Wilcoxon rank-sum trên HV "
          "của từng instance. Mọi lời giải được chạy lại bằng một validator độc lập.")
 
-s = content("Hypervolume (HV): chỉ số chính")
-picture(s, "slides/figs/hv.png", 0.5, 0.95, h=5.35)
-box(s, 7.0, 1.05, 5.85, 5.2)
-text(s, 7.2, 1.2, 5.5, 4.95, [
-    {"text": "Cách tính", "size": 18, "bold": True, "color": NAVY, "space": 8},
-    {"text": "Chuẩn hoá mỗi mục tiêu về [0, 1] theo min / max của front tham chiếu (hợp mọi lần chạy của mọi thuật toán trên instance đó)", "bullet": True, "size": 16, "space": 8},
-    {"text": "HV = diện tích bị front trội, giới hạn bởi điểm tham chiếu (1.1, 1.1); chia cho 1.1 × 1.1 = 1.21 → HV chuẩn hoá ∈ [0, 1]", "bullet": True, "size": 16, "space": 8},
-    {"text": "HV chuẩn hoá = 1: front chứa điểm lý tưởng (tốt nhất cả hai mục tiêu)", "bullet": True, "size": 16, "space": 8},
-    {"text": "HV lớn ⇔ front vừa sát gốc (tốt cả hai mục tiêu) vừa trải rộng", "bullet": True, "size": 16, "space": 8},
-    {"text": "Lần chạy không có lời giải khả thi: front rỗng, HV = 0", "bullet": True, "size": 16, "space": 0}])
-notes(s, "Hình minh hoạ: front A (đỏ) trội một vùng lớn hơn front B (xám), nên HV của A lớn hơn. HV vừa thưởng "
-         "chất lượng vừa thưởng độ trải rộng, nên là chỉ số chính để so sánh.")
-
-# ================================================================ 06
-divider("06", "Kết quả", "Bộ chính 24 instance × 10 seed × 60 s và bộ rộng 112 instance")
+s = content("HV trên hai instance thật: C101_A và R205_A")
+picture(s, "slides/figs/hv_real.png", 0.4, 0.95, h=5.35)
+box(s, 9.45, 1.0, 3.4, 5.3)
+text(s, 9.6, 1.1, 3.1, 5.15, [
+    {"text": "Đọc hình", "size": 17, "bold": True, "color": NAVY, "space": 6},
+    {"text": "Trục: makespan và năng lượng co về [0, 1], từ điểm tốt nhất của front tham chiếu (0) tới giá trị tệ nhất "
+             "mọi lần chạy tìm thấy (1)", "bullet": True, "size": 13, "space": 6},
+    {"text": "HV = diện tích bị front trội, tới điểm (1.1, 1.1); chia 1.21 → HV chuẩn hoá ∈ [0, 1]",
+     "bullet": True, "size": 13, "space": 6},
+    {"text": "Đỏ: PRISM-HGS; gạch chéo: thuật toán khác tốt nhất ở instance đó. Mỗi thuật toán lấy lần chạy có HV "
+             "trung vị trong 10 seed", "bullet": True, "size": 13, "space": 6},
+    {"text": "Điểm của thuật toán khác nằm ở năng lượng 0.4–0.5: vùng chúng trội chỉ là phần trên của vùng đỏ",
+     "bullet": True, "size": 13, "space": 6},
+    {"text": "Không khả thi lần nào → front rỗng, HV = 0", "bullet": True, "size": 13, "space": 0}])
+source(s, "Số liệu thật từ results/main10_v4_nsalns (60 s/lần chạy); cách tính giống scripts/summarize.py. Hình: slides/make_figures3.py.")
+notes(s, "Đây là HV tính trên front thật, không phải hình minh hoạ. Ở C101_A, lần chạy trung vị của PRISM-HGS có 13 điểm "
+         "nằm sát đáy (năng lượng gần nhỏ nhất) trải suốt trục makespan, nên vùng bị trội gần như là cả hộp 1.1 × 1.1: "
+         "HV chuẩn hoá 0.997. NSGA-III chỉ có 3 điểm ở năng lượng khoảng 0.5, nên chỉ trội nửa trên: 0.511. "
+         "Ở R205_A, MOEA/D có makespan nhỏ ngang PRISM-HGS nhưng năng lượng 0.4, nên HV 0.636 so với 0.950.")
 
 s = content("Bộ chính: PRISM-HGS thắng ở 24/24 instance")
 big = [("24/24", "instance thắng có ý nghĩa so với từng thuật toán trong 4 thuật toán (0 hoà, 0 thua)", True),
@@ -848,6 +843,52 @@ notes(s, "PRISM-HGS thắng có ý nghĩa thống kê ở cả 24 instance, so v
          "lượng: năng lượng nhỏ nhất thấp hơn thuật toán tốt nhất còn lại 42% trung bình. Ở đầu makespan, PRISM-HGS "
          "ngang hoặc tốt hơn một chút, trừ R205. NSALNS là thuật toán chuyên biệt nhưng yếu nhất ở đây: nó không có "
          "toán tử đổi xe tải ↔ drone nên tập khách đi drone gần như cố định sau khởi tạo.")
+
+def md_table(path, heading):
+    """Rows of the markdown table under the given heading: list of cell lists (header and separator dropped)."""
+    lines = open(path).read().split("\n")
+    k = next(i for i, ln in enumerate(lines) if ln.startswith(heading))
+    rows = []
+    for ln in lines[k + 1:]:
+        if ln.startswith("|"):
+            rows.append([c.strip() for c in ln.strip("|").split("|")])
+        elif rows:
+            break
+    return rows[2:]
+
+
+MAIN_MD = "results/summary_main10_nsalns.md"
+raw_rows = {r[0]: r for r in md_table(MAIN_MD, "## HV theo instance")}
+norm_rows = md_table(MAIN_MD, "## HV chuẩn hoá theo instance")
+ALG5 = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
+per_inst = []
+for r in norm_rows:
+    if r[0] == "Trung bình":
+        continue
+    cells = [r[0]]
+    for j in range(1, 6):
+        val = r[j].replace("*", "")
+        feas = re.search(r"\((\d+)/(\d+)\)", raw_rows[r[0]][j])
+        if feas.group(1) != feas.group(2):
+            val += "  (%s/%s)" % feas.groups()
+        cells.append(val)
+    per_inst.append(cells)
+for part in range(2):
+    s = content("Bộ chính: HV chuẩn hoá từng instance (%d/2)" % (part + 1))
+    chunk = per_inst[part * 12:(part + 1) * 12]
+    if part == 1:
+        chunk = chunk + [["Trung bình 24", "0.945", "0.334", "0.334", "0.282", "0.208"]]
+    tbl = table(s, 0.5, 0.95, 12.35, [["Instance"] + ALG5] + chunk, [1.55, 2.0, 2.2, 2.2, 2.2, 2.2], size=13,
+                head_size=14, row_h=0.37, head_h=0.45, bold_first_col=True, highlight=[13] if part else None)
+    for i in range(1, len(chunk) + 1):
+        for r in tbl.cell(i, 1).text_frame.paragraphs[0].runs:
+            r.font.bold = True
+            r.font.color.rgb = RED
+    source(s, "Trung bình ± độ lệch chuẩn qua 10 seed × 60 s; (k/10) = số lần chạy khả thi, chỉ ghi khi dưới 10/10 "
+              "(lần chạy không khả thi tính HV = 0). Wilcoxon: PRISM-HGS hơn có ý nghĩa ở mọi ô. Nguồn: " + MAIN_MD)
+    notes(s, "Kết quả từng instance, không phải chỉ con số trung bình. PRISM-HGS cao nhất ở cả 24 instance và độ lệch "
+             "chuẩn nhỏ (trừ RC201_B: 1 seed không khả thi nên độ lệch 0.29). Ở biến thể B các thuật toán khác thường "
+             "không khả thi ở nhiều seed, ví dụ C201_B: MOEA/D và NSALNS 0/10.")
 
 s = content("HV theo họ instance")
 # HV chuẩn hoá, (A, B) per family, from results/summary_main10_nsalns.md
@@ -917,10 +958,13 @@ text(s, 0.5, 5.3, 12.35, 1.0, [
     {"runs": [("C101_B: ", {"bold": True}), ("các thuật toán khác chỉ có vài điểm, năng lượng cao gấp 2.5–3 lần; lần chạy trung vị của NSGA-III và NSALNS không khả thi. ", {}),
               ("R205_A: ", {"bold": True}), ("front PRISM-HGS dài và thấp; MOEA chỉ nhỉnh hơn vài phút ở đầu makespan; NSALNS cao nhất.", {})],
      "size": 14, "space": 0}])
-source(s, "Mỗi thuật toán vẽ lần chạy có HV trung vị (không chọn seed tốt nhất); đường xám là front tham chiếu.")
+source(s, "Mỗi thuật toán vẽ lần chạy có HV trung vị (không chọn seed tốt nhất). Đường xám “tham chiếu” = các điểm không "
+          "bị trội khi gộp mọi lần chạy (10 seed × 5 thuật toán): xấp xỉ front tối ưu thật.")
 notes(s, "Hai ví dụ. C101_B: PRISM-HGS tìm được lời giải năng lượng thấp hơn khoảng 3 lần. R205_A: front của "
          "PRISM-HGS trải rộng, nhưng ở đầu makespan nhỏ nhất các MOEA vẫn tốt hơn vài phút. Mỗi đường là lần chạy "
-         "có HV trung vị, không phải lần chạy tốt nhất.")
+         "có HV trung vị, không phải lần chạy tốt nhất. Đường xám (tham chiếu) là front gộp từ mọi lần chạy của mọi "
+         "thuật toán; vì gộp cả các seed tốt nhất nên nó nằm dưới front trung vị của PRISM-HGS. Hầu hết điểm của "
+         "đường xám là của PRISM-HGS; thuật toán khác chỉ góp vài điểm ở đầu makespan nhỏ.")
 
 s = content("Bộ rộng: 112 instance × 5 seed × 30 s (so với 3 MOEA)")
 rows = [["So với", "Thắng", "Hoà", "Thua"],
@@ -943,6 +987,39 @@ for k, (n, lab) in enumerate(stats):
                                       {"text": lab, "size": 16, "color": INK, "space": 0}])
 notes(s, "Trên toàn bộ 112 instance kết quả giữ nguyên xu hướng. Điểm yếu còn lại: ở 15 instance cửa sổ rộng, "
          "MOEA dùng nhiều xe hơn nên có makespan nhỏ hơn. NSALNS mới chạy trên bộ chính.")
+
+WIDE_MD = "results/summary_all112_v4.md"
+wide = {r[0]: r for r in md_table(WIDE_MD, "## HV theo instance")}
+wide_names = ["%s%s3_%s" % (f, "", v) for f in ("C1", "C2", "R1", "R2", "RC1", "RC2") for v in ("A", "B")]
+wide_names = [n.replace("C13_", "C103_").replace("C23_", "C203_").replace("R13_", "R103_").replace("R23_", "R203_")
+              for n in wide_names]
+wrows = [["Instance", "PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D"]]
+sums = [0.0] * 4
+for n in wide_names:
+    row = [n]
+    for j in range(1, 5):
+        m = re.search(r"([\d.]+) ± ([\d.]+) \((\d+)/(\d+)\)", wide[n][j])
+        mean, sd = float(m.group(1)) / 1.21, float(m.group(2)) / 1.21
+        sums[j - 1] += mean
+        cell = "%.3f ± %.3f" % (mean, sd)
+        if m.group(3) != m.group(4):
+            cell += "  (%s/%s)" % (m.group(3), m.group(4))
+        row.append(cell)
+    wrows.append(row)
+wrows.append(["Trung bình 12"] + ["%.3f" % (v / 12) for v in sums])
+wrows.append(["Cả 112 instance", "0.905", "0.253", "0.250", "0.240"])
+s = content("Bộ rộng: HV chuẩn hoá của 12 instance (file thứ 3 mỗi họ)")
+tbl = table(s, 0.5, 0.95, 12.35, wrows, [2.15, 2.4, 2.6, 2.6, 2.6], size=13, head_size=14, row_h=0.345,
+            head_h=0.45, bold_first_col=True, highlight=[13, 14])
+for i in range(1, len(wrows)):
+    for r in tbl.cell(i, 1).text_frame.paragraphs[0].runs:
+        r.font.bold = True
+        r.font.color.rgb = RED
+source(s, "Chọn theo quy tắc cố định: file thứ 3 của mỗi họ (không nằm trong bộ chính) × biến thể A, B. 5 seed × 30 s; "
+          "HV chuẩn hoá = HV / 1.21; (k/5) = số lần chạy khả thi, chỉ ghi khi dưới 5/5. Nguồn: " + WIDE_MD)
+notes(s, "Mười hai instance của bộ rộng, chọn bằng quy tắc cố định chứ không chọn instance đẹp. Xu hướng giống bộ chính: "
+         "PRISM-HGS cao nhất ở mọi instance, và ở biến thể B (C103_B, RC203_B) các MOEA thường không khả thi. "
+         "Toàn bộ 112 instance có trong results/summary_all112_v4.md.")
 
 s = content("Đóng góp từng thành phần (ablation)")
 # raw HV of the ablation runs divided by 1.21 (normalised HV)
@@ -1007,8 +1084,8 @@ text(s, 8.8, 1.2, 3.9, 5.0, [
     {"text": "Các thuật toán so sánh không ghi lịch sử nên không vẽ được cùng hình", "bullet": True, "size": 16, "space": 0}])
 notes(s, "HV chuẩn hoá của archive theo thời gian, trung bình 10 seed, 8 instance của bộ chính. Thuật toán hội tụ nhanh; RC201_B là ca khó nhất.")
 
-# ================================================================ 07
-divider("07", "Bình luận", "Vì sao hiệu quả, hạn chế và hướng phát triển")
+# ================================================================ 06
+divider("06", "Bình luận", "Vì sao hiệu quả, hạn chế và hướng phát triển")
 
 s = content("Vì sao PRISM-HGS vượt trội")
 why = [("Giải mã thay vì mã hoá",
@@ -1073,15 +1150,20 @@ refs = [
     "Nagata Y., Kobayashi S. (2010). A memetic algorithm for the pickup and delivery problem with time windows using "
     "selective route exchange crossover. PPSN XI.",
     "Murray C. C., Chu A. G. (2015). The flying sidekick traveling salesman problem. Transp. Res. C 54.",
-    "Wang, Li, Yang, Peng (2025). UAV–ground vehicle collaborative delivery in emergency response: a review of key "
-    "technologies and future trends. Applied Sciences 15, 9803 (các công trình còn lại trong bảng lấy theo bài này).",
+    "Sacramento D., Pisinger D., Ropke S. (2019). An adaptive large neighborhood search metaheuristic for the vehicle "
+    "routing problem with drones. Transp. Res. C 102.",
+    "Salama M. R., Srinivas S. (2022). Collaborative truck multi-drone routing and scheduling problem: package delivery "
+    "with flexible launch and recovery sites. Transp. Res. E 164.",
+    "Yin Y. et al. (2023). A branch-and-price-and-cut algorithm for the truck-based drone delivery routing problem "
+    "with time windows. European Journal of Operational Research 309(3).",
+    "Wang Y., Li J., Yang X., Peng Q. (2025). UAV–ground vehicle collaborative delivery in emergency response: a review "
+    "of key technologies and future trends. Applied Sciences 15(17), 9803.",
     "Solomon M. M. (1987). Algorithms for the vehicle routing and scheduling problems with time window constraints. "
     "Operations Research 35(2). Thông số drone: DJI FlyCart 30, DJI DB2000.",
 ]
-text(s, 0.5, 0.95, 12.35, 5.4, [{"text": "[%d]  %s" % (k + 1, t), "size": 12.5, "color": INK, "space": 5}
+text(s, 0.5, 0.92, 12.35, 5.45, [{"text": "[%d]  %s" % (k + 1, t), "size": 11.5, "color": INK, "space": 3}
                                 for k, t in enumerate(refs)])
-notes(s, "Tài liệu chính. Các công trình trong bảng nghiên cứu liên quan (Sacramento, Murray & Raj, Dukkanci, Lu, "
-         "Salama & Srinivas, Yin) được mô tả theo bài tổng quan của Wang et al. 2025.")
+notes(s, "Tài liệu chính, đánh số theo thứ tự dùng trong slide nghiên cứu liên quan.")
 
 # ---------------------------------------------------------------- move thank-you slide to the end
 sld = prs.slides._sldIdLst

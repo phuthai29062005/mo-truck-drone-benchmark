@@ -2,6 +2,8 @@
 
 Run from the repository root:  python3 slides/make_figures3.py
 - route_dp_moves.png: labelled sketch of the four Route DP transitions (not a result).
+- hv_real.png: HV on two real instances (C101_A, R205_A): median-HV run of PRISM-HGS and of the best
+  other algorithm, in the normalised box used by scripts/summarize.py, dominated areas shaded.
 - convergence_norm.png: the convergence curves of results/summary_main10_nsalns.md
   (same computation as scripts/summarize.py), divided by 1.21 so the axis is the
   normalised HV used everywhere else in the deck.
@@ -12,6 +14,7 @@ import sys
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.patches
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, "scripts")
@@ -115,7 +118,84 @@ def convergence():
     save(fig, "convergence_norm.png")
 
 
+def staircase(points):
+    """Outline of the area dominated by points (minimisation) inside the box [.., 1.1]^2."""
+    pts = sorted(p for p in points if p[0] < 1.1 and p[1] < 1.1)
+    keep = []
+    for p in pts:
+        if not keep or p[1] < keep[-1][1]:
+            keep.append(p)
+    xs, ys = [keep[0][0]], [1.1]
+    for k, p in enumerate(keep):
+        xs += [p[0]]
+        ys += [p[1]]
+        nxt = keep[k + 1][0] if k + 1 < len(keep) else 1.1
+        xs += [nxt]
+        ys += [p[1]]
+    xs += [1.1]
+    ys += [1.1]
+    return xs, ys, keep
+
+
+def hv_real():
+    folder = "results/main10_v4_nsalns"
+    names = ["C101_A", "R205_A"]
+    runs = load(folder)
+    references = indicators(runs)
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 6.2))
+    for ax, name in zip(axes, names):
+        by = runs[name]
+        every = [p for rs in by.values() for r in rs for p in r["front"]]
+        lo = [min(p[m] for p in references[name]) for m in range(2)]
+        worst = [max(max(p[m] for p in every) - lo[m], 1e-9) for m in range(2)]
+
+        def norm(points):
+            return [((p[0] - lo[0]) / worst[0], (p[1] - lo[1]) / worst[1]) for p in points]
+
+        means = {a: statistics.mean(r["hvn"] for r in rs) for a, rs in by.items()}
+        rival = max((a for a in by if a != "PRISM-HGS"), key=lambda a: means[a])
+        medians = {}
+        for a, rs in by.items():
+            ordered = sorted(rs, key=lambda r: r["hv"])
+            medians[a] = ordered[len(ordered) // 2]
+        ref = norm(references[name])
+        ax.step([p[0] for p in sorted(ref)], [p[1] for p in sorted(ref)], where="post", color=GREY, lw=2,
+                zorder=2, label="front tham chiếu")
+        handles = []
+        for a, color in (("PRISM-HGS", RED), (rival, "#5B6573")):
+            r = medians[a]
+            xs, ys, keep = staircase(norm(r["front"]))
+            if a == "PRISM-HGS":
+                ax.fill(xs, ys, color=RED, alpha=0.22, lw=0, zorder=1)
+                patch = matplotlib.patches.Patch(facecolor=RED, alpha=0.35)
+            else:
+                ax.fill(xs, ys, facecolor="none", edgecolor="#5B6573", hatch="///", lw=1.2, zorder=2)
+                patch = matplotlib.patches.Patch(facecolor="white", edgecolor="#5B6573", hatch="///")
+            ax.plot([p[0] for p in keep], [p[1] for p in keep], "o", ms=5, color=color, zorder=4)
+            handles.append((patch, "%s (seed %d): HV chuẩn hoá = %.3f" % (a, r["seed"], r["hvn"])))
+        handles.append((plt.Line2D([], [], color=GREY, lw=2), "front tham chiếu"))
+        ax.plot([1.1], [1.1], "s", color=INK, ms=7, zorder=5)
+        ax.annotate("điểm tham chiếu (1.1, 1.1)", (1.1, 1.1), xytext=(-6, 7), textcoords="offset points",
+                    ha="right", va="bottom", fontsize=11, color=INK)
+        ax.plot([0, 1.1, 1.1], [1.1, 1.1, 0], ":", color=INK, lw=1)
+        ax.set_xlim(-0.03, 1.15)
+        ax.set_ylim(-0.03, 1.2)
+        ax.set_aspect("equal")
+        ax.set_title(name, fontsize=15, fontweight="bold", color=NAVY)
+        ax.set_xlabel("makespan (đã chuẩn hoá)", fontsize=12)
+        ax.set_ylabel("năng lượng (đã chuẩn hoá)", fontsize=12)
+        ax.legend([h for h, _ in handles], [t for _, t in handles], fontsize=11, loc="upper center",
+                  bbox_to_anchor=(0.5, -0.14), frameon=False)
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+        print(name, {a: round(medians[a]["hvn"], 3) for a in medians}, "means", {a: round(v, 3) for a, v in means.items()},
+              "lo", lo, "worst", worst)
+    fig.tight_layout()
+    save(fig, "hv_real.png")
+
+
 if __name__ == "__main__":
+    hv_real()
     route_dp_moves()
     convergence()
     print("figures written to", OUT)

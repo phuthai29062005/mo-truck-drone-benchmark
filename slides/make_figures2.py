@@ -69,32 +69,53 @@ def variants():
 
 # ---------------------------------------------------------------- concept sketch
 def concept():
-    fig, ax = plt.subplots(figsize=(5.6, 4.1))
-    cut = Polygon([(6.2, -0.4), (9.6, -0.4), (9.6, 4.2), (6.2, 4.2)], closed=True, color="#FBEAEC", zorder=0)
-    ax.add_patch(cut)
-    ax.text(7.9, 3.9, "vùng bị cô lập", ha="center", fontsize=12, color=RED, fontweight="bold")
-    depot, c1, f1, c3 = (0.8, 2.0), (3.0, 3.6), (5.4, 1.2), (3.2, 0.2)
-    iso = (8.2, 2.4)
-    path = [depot, c1, f1, c3, depot]
-    ax.plot([p[0] for p in path], [p[1] for p in path], "-", color=NAVY, lw=3, zorder=2)
-    ax.plot([c1[0], iso[0], f1[0]], [c1[1], iso[1], f1[1]], "--", color=RED, lw=2.2, zorder=2)
-    ax.plot([3.2, 8.4], [0.2, 0.2], ":", color="#5B6573", lw=2.5, zorder=1)
-    ax.plot([6.75, 7.25], [-0.05, 0.45], "-", color=RED, lw=4, zorder=3)
-    ax.plot([6.75, 7.25], [0.45, -0.05], "-", color=RED, lw=4, zorder=3)
-    ax.text(7.4, -0.3, "đường bộ\nbị cắt", fontsize=11, color="#5B6573")
+    """Three numbered steps: launch from a truck stop, fly over the cut road, land at a flexible site."""
+    fig, ax = plt.subplots(figsize=(6.2, 5.3))
+    ax.add_patch(Rectangle((6.3, 0.6), 5.5, 4.5, color="#FBEAEC", zorder=0))
+    ax.text(9.05, 4.75, "vùng bị cô lập", ha="center", fontsize=13, color=RED, fontweight="bold")
+    depot, c1, launch, site, c2 = (0.6, 2.8), (2.0, 4.3), (4.6, 4.3), (4.8, 1.2), (2.1, 1.1)
+    iso = (7.9, 2.8)
+    road_start = (4.7, 2.8)
+    # the only road into the isolated area, cut at its edge
+    ax.plot([road_start[0], iso[0]], [road_start[1], iso[1]], color="#B8C0CA", lw=7, solid_capstyle="butt", zorder=1)
+    for dx in (-1, 1):
+        ax.plot([6.3 - 0.28, 6.3 + 0.28], [2.8 - 0.3 * dx, 2.8 + 0.3 * dx], "-", color=RED, lw=4.5, zorder=3)
+    # truck route with direction arrows
+    route = [depot, c1, launch, site, c2, depot]
+    ax.plot([p[0] for p in route], [p[1] for p in route], "-", color=NAVY, lw=3, zorder=2)
+    for p, q in zip(route, route[1:]):
+        m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        ax.annotate("", xy=(m[0] + (q[0] - p[0]) * 0.06, m[1] + (q[1] - p[1]) * 0.06), xytext=m,
+                    arrowprops=dict(arrowstyle="-|>", color=NAVY, lw=0, mutation_scale=18), zorder=2)
+    # drone sortie
+    for p, q in [(launch, iso), (iso, site)]:
+        ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=RED, lw=2.4, ls="--",
+                                                        mutation_scale=16, shrinkA=8, shrinkB=11), zorder=3)
     ax.scatter(*depot, s=260, marker="s", color=NAVY, zorder=5)
-    ax.scatter([c1[0], c3[0]], [c1[1], c3[1]], s=90, color=GREY, zorder=5)
-    ax.scatter(*f1, s=230, marker="^", color=RED, zorder=5)
-    ax.scatter(*iso, s=200, marker="X", color=ORANGE, edgecolor="white", zorder=5)
-    ax.annotate("depot", depot, xytext=(-14, -30), textcoords="offset points", fontsize=12, color=NAVY)
-    ax.annotate("phóng drone", c1, xytext=(-30, 14), textcoords="offset points", fontsize=12, color=INK)
-    ax.text(5.65, 0.62, "điểm hạ linh hoạt:\nxe đón drone", fontsize=12, color=RED)
-    ax.annotate("khách chỉ\ndrone tới được", iso, xytext=(-30, 18), textcoords="offset points",
-                fontsize=12, color=ORANGE, fontweight="bold")
-    ax.text(0.0, -0.25, "xe tải\n(chở + sạc drone)", fontsize=12, color=NAVY)
-    ax.text(5.3, 3.2, "drone", fontsize=12, color=RED)
-    ax.set_xlim(0, 10)
-    ax.set_ylim(-0.45, 4.4)
+    ax.scatter([c1[0], c2[0], launch[0]], [c1[1], c2[1], launch[1]], s=110, color=GREY, zorder=5)
+    ax.scatter(*site, s=280, marker="^", color=RED, zorder=5)
+    ax.scatter(*iso, s=280, marker="X", color=ORANGE, edgecolor="white", zorder=5)
+    ax.text(depot[0], depot[1] - 0.5, "depot", ha="center", fontsize=12, color=NAVY)
+    ax.text(3.3, 4.45, "xe tải", ha="center", va="bottom", fontsize=12, color=NAVY, fontweight="bold")
+    ax.text(iso[0] + 0.35, iso[1], "khách chỉ\ndrone tới được", ha="left", va="center", fontsize=11.5,
+            color=ORANGE, fontweight="bold")
+
+    def badge(x, y, n):
+        ax.scatter(x, y, s=430, color=RED, zorder=6)
+        ax.text(x, y, n, ha="center", va="center", fontsize=12, color="white", fontweight="bold", zorder=7)
+
+    badge(launch[0], launch[1] + 0.6, "1")
+    badge(iso[0], iso[1] + 0.65, "2")
+    badge(site[0] + 0.6, site[1] - 0.4, "3")
+    steps = ["Xe tải dừng ở một điểm, phóng drone",
+             "Drone bay qua chỗ đường bộ bị cắt (dấu X đỏ), giao hàng",
+             "Drone hạ ở điểm hạ linh hoạt (tam giác); xe tải tới đón và sạc pin"]
+    for k, line in enumerate(steps):
+        y = 0.05 - k * 0.55
+        badge(0.45, y, str(k + 1))
+        ax.text(0.9, y, line, ha="left", va="center", fontsize=12, color=INK)
+    ax.set_xlim(0, 11.9)
+    ax.set_ylim(-1.35, 5.15)
     ax.axis("off")
     save(fig, "concept.png")
 

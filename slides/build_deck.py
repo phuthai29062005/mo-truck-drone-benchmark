@@ -322,8 +322,9 @@ picture(s, "slides/figs/concept.png", 6.95, 1.15, w=5.9)
 source(s, "Nguồn: Wang, Li, Yang, Peng. UAV–Ground Vehicle Collaborative Delivery in Emergency Response: "
           "A Review of Key Technologies and Future Trends. Appl. Sci. 2025, 15, 9803. Thông số drone: DJI FlyCart 30.")
 notes(s, "Đi thẳng vào vấn đề: khi đường bộ bị cắt, xe tải không vào được, drone thì chở ít và pin ngắn. "
-         "Hình bên phải: xe tải chở drone, phóng drone tới khách ở vùng bị cô lập, rồi đón drone ở một điểm hạ "
-         "linh hoạt và sạc tiếp trên xe.")
+         "Hình bên phải đọc theo 3 bước: (1) xe tải đi vòng từ depot, dừng ở một điểm và phóng drone; (2) con đường "
+         "duy nhất vào vùng bị cô lập đã bị cắt (dấu X), nên chỉ drone bay qua được để giao cho khách ở đó; "
+         "(3) trong lúc drone bay, xe tải đi tiếp tới điểm hạ linh hoạt (tam giác), đón drone, sạc pin, rồi chạy tiếp về depot.")
 
 s = content("Vấn đề nghiên cứu")
 rows3 = [("Cho", "Depot, 100 khách (vị trí, nhu cầu, cửa sổ thời gian), M cặp xe tải – drone, 10 điểm hạ linh hoạt"),

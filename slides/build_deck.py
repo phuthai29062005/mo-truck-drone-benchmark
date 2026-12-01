@@ -717,6 +717,86 @@ text(s, 0.75, 4.88, 11.9, 1.25, [
 notes(s, "Bốn kiểu bước: HGS là chính; ALNS phá và sửa; Gap lấp khe lớn nhất của front; Spread mở rộng đầu "
          "makespan nhỏ. ε-SP master giải bài toán phủ tập trên pool route. Hai slide sau có mã giả.")
 
+s = content("SREX: lai ghép bằng cách trao đổi nguyên route")
+srex_steps = [("Chọn k route liên tiếp của cha A", "k ngẫu nhiên từ 1 tới một nửa số route"),
+              ("Chọn k route của mẹ B trùng nhiều nhất", "route chứa nhiều khách của các route vừa chọn nhất"),
+              ("Ghép con", "route còn lại của B (xoá khách đã có trong route của A) + nguyên k route của A"),
+              ("Chèn khách bị sót", "mỗi khách chèn ngay sau khách gần nó nhất (theo khoảng cách)")]
+for k, (h, b) in enumerate(srex_steps):
+    y = 1.05 + k * 0.92
+    badge(s, 0.5, y + 0.04, 0.42, str(k + 1), fill=RED, size=16)
+    text(s, 1.05, y, 5.1, 0.88, [{"text": h, "size": 17, "bold": True, "color": NAVY, "space": 2},
+                                {"text": b, "size": 14, "color": INK, "space": 0}])
+ORANGE = RGBColor(0xE0, 0x8A, 0x00)
+
+
+def chip(slide, x, y, label, fill, color=WHITE):
+    c = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(0.36), Inches(0.36))
+    c.adjustments[0] = 0.2
+    c.fill.solid()
+    c.fill.fore_color.rgb = fill
+    c.line.fill.background()
+    c.shadow.inherit = False
+    tf = c.text_frame
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    fill_frame(tf, [{"text": label, "size": 13, "bold": True, "color": color, "align": PP_ALIGN.CENTER, "space": 0}],
+               anchor=MSO_ANCHOR.MIDDLE)
+
+
+def route_row(slide, y, routes, subs=None):
+    """routes: list of (name, [(label, fill, text color)], box fill, box line). Returns nothing."""
+    x = 6.55
+    for k, (name, chips, fill, line) in enumerate(routes):
+        w = len(chips) * 0.36 + (len(chips) - 1) * 0.06 + 0.2
+        box(slide, x, y, w, 0.52, fill=fill, line=line)
+        for t, (label, cf, cc) in enumerate(chips):
+            chip(slide, x + 0.1 + t * 0.42, y + 0.08, label, cf, cc)
+        text(slide, x - 0.05, y - 0.3, w + 0.1, 0.28, [{"text": name, "size": 12, "bold": True, "color": MUTED,
+                                                         "align": PP_ALIGN.CENTER, "space": 0}])
+        if subs:
+            text(slide, x - 0.15, y + 0.55, w + 0.3, 0.28, [{"text": subs[k], "size": 12, "color": RED if k < 2 else MUTED,
+                                                             "align": PP_ALIGN.CENTER, "space": 0}])
+        x += w + 0.18
+
+
+GREYCHIP = RGBColor(0xA9, 0xB7, 0xC9)
+FADED = RGBColor(0xDD, 0xE3, 0xEA)
+
+
+def chips(labels, fill, color=WHITE):
+    return [(str(v), fill, color) for v in labels]
+
+
+text(s, 6.45, 0.95, 6.4, 0.3, [{"text": "Ví dụ: cha A chọn A1, A2 (k = 2)", "size": 14, "bold": True, "color": NAVY, "space": 0}])
+route_row(s, 1.55, [("A1", chips([1, 2, 3], RED), REDTINT, RED), ("A2", chips([4, 5, 6], RED), REDTINT, RED),
+                    ("A3", chips([7, 8, 9], GREYCHIP), TINT, None), ("A4", chips([10, 11], GREYCHIP), TINT, None)])
+text(s, 6.45, 2.2, 6.4, 0.3, [{"text": "Mẹ B: bỏ 2 route trùng nhiều nhất (B1, B2)", "size": 14, "bold": True, "color": NAVY,
+                               "space": 0}])
+route_row(s, 2.8, [("B1", chips([1, 4, 2], FADED, MUTED), WHITE, LINE), ("B2", chips([3, 5, 7], FADED, MUTED), WHITE, LINE),
+                   ("B3", [("6", FADED, MUTED), ("8", NAVY, WHITE)], TINT, None), ("B4", chips([9, 10, 11], NAVY), TINT, None)],
+          subs=["trùng 3", "trùng 2", "trùng 1", "trùng 0"])
+text(s, 6.45, 3.72, 6.4, 0.3, [{"text": "Con: 6 bị xoá khỏi B3 (đã có ở A2); 7 bị sót → chèn sau 8", "size": 14, "bold": True,
+                                "color": NAVY, "space": 0}])
+route_row(s, 4.32, [("B3 + 7", [("8", NAVY, WHITE), ("7", ORANGE, WHITE)], TINT, None), ("B4", chips([9, 10, 11], NAVY), TINT, None),
+                    ("A1", chips([1, 2, 3], RED), REDTINT, RED), ("A2", chips([4, 5, 6], RED), REDTINT, RED)])
+box(s, 0.5, 5.12, 12.35, 1.18, fill=NAVY)
+text(s, 0.75, 5.17, 11.9, 1.08, [
+    {"runs": [("Trong PRISM-HGS: ", {"bold": True}),
+              ("dùng ở 30% số bước HGS (≈ 19.5% tổng số bước); con luôn được đột biến 1 lần rồi mới giải mã. "
+               "Giữ nguyên route tốt của cha mẹ, khác OX của các MOEA (trộn từng khách).", {})],
+     "size": 15, "color": WHITE, "space": 4},
+    {"runs": [("Ablation: ", {"bold": True}),
+              ("bỏ SREX → HV 0.852 so với 0.859 (10 instance, 6 seed): không khác biệt có ý nghĩa.", {})],
+     "size": 15, "color": WHITE, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+source(s, "Bản rút gọn của SREX [8]: route của B chọn theo số khách trùng; khách sót chèn theo khoảng cách, "
+          "không xét cửa sổ thời gian. Ví dụ dùng số giả định. Code: truck_drone/prism/operators.py.")
+notes(s, "SREX lai ở mức route. Lấy k route liên tiếp của cha A, tìm k route của mẹ B chứa nhiều khách của các route đó "
+         "nhất và bỏ chúng. Các route còn lại của B được giữ nhưng xoá những khách đã có trong route của A, rồi thêm "
+         "nguyên các route của A. Khách bị sót, như khách 7 trong ví dụ, được chèn ngay sau khách gần nhất. Vì giữ "
+         "nguyên route nên route tốt của cha mẹ không bị xé lẻ như khi lai thứ tự từng khách. Trong PRISM-HGS, SREX "
+         "chạy ở 30% bước HGS; ablation cho thấy bỏ SREX không làm HV thay đổi có ý nghĩa, phần quyết định là bộ giải "
+         "mã Route DP và bước Gap.")
+
 s = content("Bước Gap và bước Spread")
 picture(s, "slides/figs/gap_spread.png", 0.6, 0.95, w=5.15)
 text(s, 0.5, 5.05, 5.4, 1.25, [

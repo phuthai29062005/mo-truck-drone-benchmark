@@ -7,7 +7,7 @@ and restarted. All algorithms get the same wall-clock budget.
 
 Example:
   python scripts/run_experiments.py --config config/experiment.json \
-      --algorithms NSALNS --out results/v1
+      --algorithms EPS-AMOSA-ALNS --out results/v1
 """
 
 import argparse
@@ -24,8 +24,6 @@ sys.path.insert(0, str(ROOT))
 
 from truck_drone.model import Problem  # noqa: E402
 
-ALGORITHMS = ("NSALNS",)
-
 
 def folder_name(algorithm):
     return algorithm.replace("/", "_")
@@ -37,6 +35,15 @@ def run_nsalns(problem, seed, budget):
     return optimize(problem, seed=seed, time_limit=budget)
 
 
+def run_epsilon_amosa_alns(problem, seed, budget):
+    from truck_drone.epsilon_amosa_alns import optimize
+    return optimize(problem, seed=seed, time_limit=budget)
+
+
+RUNNERS = {"NSALNS": run_nsalns, "EPS-AMOSA-ALNS": run_epsilon_amosa_alns}
+ALGORITHMS = tuple(RUNNERS)
+
+
 def job(task):
     algorithm, instance_path, seed, out_file, config = task
     if out_file.exists():
@@ -46,7 +53,7 @@ def job(task):
             instance = json.load(f)
         problem = Problem(instance, eps_L=config["eps_L"])
         budget = config["time_limit_seconds"]
-        result = run_nsalns(problem, seed, budget)
+        result = RUNNERS[algorithm](problem, seed, budget)
         result.update(instance=instance_path.stem, algorithm=algorithm, seed=seed,
                       n_pairs=problem.n_pairs, eps_L=problem.eps_L,
                       time_limit=budget, git_label=config.get("label", ""))

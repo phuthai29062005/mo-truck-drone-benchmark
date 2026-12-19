@@ -22,7 +22,13 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import epsilon_indicator, filter_nondominated, hypervolume_2d, igd_plus  # noqa: E402
+from evaluate import (  # noqa: E402
+    benchmark_hypervolumes,
+    epsilon_indicator,
+    filter_nondominated,
+    hypervolume_2d,
+    igd_plus,
+)
 
 PROPOSED = "PRISM-HGS"
 ORDER = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
@@ -51,12 +57,13 @@ def indicators(runs):
     """Add hv, igd, eps to every run; return the reference front per instance."""
     references = {}
     for name, by_algorithm in runs.items():
-        every = [p for rs in by_algorithm.values() for r in rs for p in r["front"]]
+        instance_runs = [r for rs in by_algorithm.values() for r in rs]
+        fronts = [run["front"] for run in instance_runs]
+        every = [point for front in fronts for point in front]
         if not every:
             references[name] = []
-            for rs in by_algorithm.values():
-                for r in rs:
-                    r.update(hv=0.0, igd=math.inf, eps=math.inf)
+            for run in instance_runs:
+                run.update(hv=0.0, hvn=0.0, igd=math.inf, eps=math.inf)
             continue
         reference = sorted(set(map(tuple, filter_nondominated([list(p) for p in every]))))
         references[name] = reference
@@ -71,22 +78,12 @@ def indicators(runs):
         def norm(points):
             return [[(p[m] - lo[m]) / span[m] for m in range(2)] for p in points]
 
-        # HV box: ideal of the reference front to the worst value found by any run.
-        worst = [max(max(p[m] for p in every) - lo[m], 1e-9) for m in range(2)]
-
-        def norm_hv(points):
-            return [[(p[m] - lo[m]) / worst[m] for m in range(2)] for p in points]
-
         ref_n = norm(reference)
-        for rs in by_algorithm.values():
-            for r in rs:
-                if r["front"]:
-                    f = norm(r["front"])
-                    r.update(hv=hypervolume_2d(norm_hv(r["front"]), [1.1, 1.1]), igd=igd_plus(f, ref_n),
-                             eps=epsilon_indicator(f, ref_n))
-                else:
-                    r.update(hv=0.0, igd=math.inf, eps=math.inf)
-                r["hvn"] = r["hv"] / HV_MAX      # normalised HV in [0, 1]
+        for run, hv in zip(instance_runs, benchmark_hypervolumes(fronts)):
+            run.update(hv=hv, hvn=hv / HV_MAX, igd=math.inf, eps=math.inf)
+            if run["front"]:
+                normalized = norm(run["front"])
+                run.update(igd=igd_plus(normalized, ref_n), eps=epsilon_indicator(normalized, ref_n))
     return references
 
 

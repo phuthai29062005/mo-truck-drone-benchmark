@@ -75,6 +75,21 @@ def hypervolume_2d(front, ref):
     return hv
 
 
+def benchmark_hypervolumes(fronts):
+    """Use one set of objective bounds and one reference point for all runs."""
+    points = [point for front in fronts for point in front]
+    if not points:
+        return [0.0] * len(fronts)
+    lo = [min(point[i] for point in points) for i in range(2)]
+    hi = [max(point[i] for point in points) for i in range(2)]
+    span = [max(b - a, 1e-9) for a, b in zip(lo, hi)]
+    return [
+        hypervolume_2d([[(point[i] - lo[i]) / span[i] for i in range(2)]
+                        for point in front], (1.1, 1.1))
+        for front in fronts
+    ]
+
+
 # ============================================================
 # IGD+ (Ishibuchi et al. 2015)
 # ============================================================

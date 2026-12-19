@@ -2,6 +2,7 @@
 """Replay every solution of every result file with the independent validator.
 
   python scripts/validate_results.py results/v1
+  python scripts/validate_results.py results/nodrone_A instances_nodrone   (other instance folder)
 Prints, per algorithm, how many fronts and solutions were checked and any errors.
 """
 import json
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.validate_solution import validate_front  # noqa: E402
 
 folder = Path(sys.argv[1])
+instance_folder = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "instances"
 instances = {}
 fronts, solutions, bad = Counter(), Counter(), Counter()
 examples = []
@@ -23,7 +25,7 @@ for path in sorted(folder.glob("*/*.json")):
         continue
     name = data["instance"]
     if name not in instances:
-        instances[name] = json.load(open(ROOT / "instances" / f"{name}.json"))
+        instances[name] = json.load(open(instance_folder / f"{name}.json"))
     algorithm = data["algorithm"]
     errors, _ = validate_front(instances[name], data)
     fronts[algorithm] += 1

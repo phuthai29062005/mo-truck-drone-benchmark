@@ -1,0 +1,11 @@
+{
+  "label": "nodrone_A",
+  "comment": "Sanity test of the baselines: the 12 type-A instances of the main set with the drone turned off (instances_nodrone/, every customer drone_eligible = false). Then the problem is a soft-time-window VRP with makespan and truck energy (= 0.1121 x distance). Same protocol as v4: 60 s, 6 workers, same PRISM options.",
+  "instances": ["C101_A", "C105_A", "C201_A", "C205_A", "R101_A", "R105_A", "R201_A", "R205_A", "RC101_A", "RC105_A", "RC201_A", "RC205_A"],
+  "seeds": [1, 2, 3, 4, 5],
+  "time_limit_seconds": 60,
+  "workers": 6,
+  "eps_L": 50.0,
+  "population_size": 100,
+  "prism_options": {"spread_rate": 0.05}
+}

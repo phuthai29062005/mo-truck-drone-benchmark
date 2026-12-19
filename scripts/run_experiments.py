@@ -95,6 +95,8 @@ def main():
     parser.add_argument("--workers", type=int, help="Default: the config's workers")
     parser.add_argument("--time", type=float, help="Override the per-run time budget (s)")
     parser.add_argument("--prism-options", type=json.loads, help='JSON dict, e.g. \'{"route_dp": true}\'')
+    parser.add_argument("--instance-dir", type=Path, default=ROOT / "instances",
+                        help="Folder with the instance files; default: instances/")
     args = parser.parse_args()
 
     config = json.load(open(args.config))
@@ -111,7 +113,7 @@ def main():
             for algorithm in args.algorithms:
                 out_file = args.out / folder_name(algorithm) / f"{name}_s{seed}.json"
                 if not out_file.exists():
-                    tasks.append((algorithm, ROOT / "instances" / f"{name}.json", seed, out_file, config))
+                    tasks.append((algorithm, args.instance_dir / f"{name}.json", seed, out_file, config))
     print(f"{len(tasks)} jobs to run, {workers} workers, {config['time_limit_seconds']} s each", flush=True)
     started = time.time()
     with multiprocessing.Pool(workers, maxtasksperchild=1) as pool:

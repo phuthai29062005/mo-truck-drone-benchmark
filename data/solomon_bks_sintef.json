@@ -1,0 +1,17 @@
+{
+  "source": "SINTEF TOP, VRPTW Solomon benchmark, 100 customers: https://www.sintef.no/projectweb/top/vrptw/100-customers/ (table pasted by the user on 2026-12-19). Objective is hierarchical: fewest vehicles first, then distance; hard time windows.",
+  "best_known": {
+    "C101": {"vehicles": 10, "distance": 828.94, "reference": "RT"},
+    "C105": {"vehicles": 10, "distance": 828.94, "reference": "RT"},
+    "C201": {"vehicles": 3, "distance": 591.56, "reference": "RT"},
+    "C205": {"vehicles": 3, "distance": 588.88, "reference": "RT"},
+    "R101": {"vehicles": 19, "distance": 1650.80, "reference": "H"},
+    "R105": {"vehicles": 14, "distance": 1377.11, "reference": "RT"},
+    "R201": {"vehicles": 4, "distance": 1252.37, "reference": "HG"},
+    "R205": {"vehicles": 3, "distance": 994.43, "reference": "RGP"},
+    "RC101": {"vehicles": 14, "distance": 1696.95, "reference": "TBGGP"},
+    "RC105": {"vehicles": 13, "distance": 1629.44, "reference": "BBB"},
+    "RC201": {"vehicles": 4, "distance": 1406.94, "reference": "MBD"},
+    "RC205": {"vehicles": 4, "distance": 1297.65, "reference": "MBD"}
+  }
+}

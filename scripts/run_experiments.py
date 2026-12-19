@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT))
 
 from truck_drone.model import Problem  # noqa: E402
 
-ALGORITHMS = ("NSGA-II", "NSGA-III", "MOEA/D", "PRISM-HGS", "NSALNS")
+ALGORITHMS = ("NSGA-II", "NSGA-III", "MOEA/D", "PRISM-HGS", "NSALNS",
+              "NSGA-II+", "NSGA-III+", "MOEA/D+", "NSALNS+")
 
 
 def folder_name(algorithm):
@@ -57,6 +58,17 @@ def run_nsalns(problem, seed, budget):
     return optimize(problem, seed=seed, time_limit=budget)
 
 
+def run_literature_baseline(problem, algorithm, seed, budget, population):
+    # Baselines strengthened with literature techniques only (truck_drone/lit_baselines.py).
+    from truck_drone.lit_baselines import optimize
+    return optimize(problem, algorithm, population, budget, seed)
+
+
+def run_nsalns_plus(problem, seed, budget):
+    from truck_drone.nsalns_plus import optimize
+    return optimize(problem, seed=seed, time_limit=budget)
+
+
 def job(task):
     algorithm, instance_path, seed, out_file, config = task
     if out_file.exists():
@@ -70,6 +82,10 @@ def job(task):
             result = run_prism(problem, seed, budget, config.get("prism_options", {}))
         elif algorithm == "NSALNS":
             result = run_nsalns(problem, seed, budget)
+        elif algorithm == "NSALNS+":
+            result = run_nsalns_plus(problem, seed, budget)
+        elif algorithm.endswith("+"):
+            result = run_literature_baseline(problem, algorithm, seed, budget, config["population_size"])
         else:
             result = run_baseline(problem, algorithm, seed, budget, config["population_size"])
         result.update(instance=instance_path.stem, algorithm=algorithm, seed=seed,

@@ -16,9 +16,12 @@ for f in glob.glob(folder + "/*/*.json"):
     s = min(d["pareto_front"], key=lambda s: s["energy"])
     trucks = sum(1 for r in s["routes"] if len(r["truck_route"]) > 2)
     runs[d["instance"]].setdefault(d["algorithm"], []).append((s["energy"] / rate, trucks))
-algs = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
+algs = []
+for a in ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS", "NSGA-II+", "NSGA-III+", "MOEA/D+", "NSALNS+"]:
+    if any(a in v for v in runs.values()):
+        algs.append(a)
 print("| Instance | BKS (xe, quãng đường) | " + " | ".join(algs) + " |")
-print("|---" * 7 + "|")
+print("|---" * (len(algs) + 2) + "|")
 gaps = defaultdict(list)
 for name in sorted(runs, key=lambda n: (n.rstrip("_A").rstrip("0123456789"), n)):
     b = bks[name.split("_")[0]]

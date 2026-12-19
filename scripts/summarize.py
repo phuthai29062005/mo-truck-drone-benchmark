@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evaluate import epsilon_indicator, filter_nondominated, hypervolume_2d, igd_plus  # noqa: E402
 
 PROPOSED = "PRISM-HGS"
-ORDER = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS"]
+ORDER = ["PRISM-HGS", "NSGA-II", "NSGA-III", "MOEA/D", "NSALNS", "NSGA-II+", "NSGA-III+", "MOEA/D+", "NSALNS+"]
 ALPHA = 0.05
 HV_MAX = 1.1 * 1.1        # reference point (1.1, 1.1) on objectives scaled to [0, 1]
 

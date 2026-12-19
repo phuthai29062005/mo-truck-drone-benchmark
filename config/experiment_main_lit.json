@@ -1,0 +1,32 @@
+{
+  "label": "main_lit",
+  "comment": "Main comparison rerun for the literature-strengthened baselines only (NSGA-II+, NSGA-III+, MOEA/D+, NSALNS+; truck_drone/lit_baselines.py and truck_drone/nsalns_plus.py). First batch: the 12 type-B instances of the main set, seeds 1-5; type A and further seeds may be added later to the same folder. Same budget, eps_L and machine as v4; PRISM-HGS is not rerun, its v4 results (seeds 1-5) are reused.",
+  "instances": [
+    "C101_B",
+    "C105_B",
+    "C201_B",
+    "C205_B",
+    "R101_B",
+    "R105_B",
+    "R201_B",
+    "R205_B",
+    "RC101_B",
+    "RC105_B",
+    "RC201_B",
+    "RC205_B"
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "time_limit_seconds": 60,
+  "workers": 6,
+  "eps_L": 50.0,
+  "population_size": 100,
+  "prism_options": {
+    "spread_rate": 0.05
+  }
+}

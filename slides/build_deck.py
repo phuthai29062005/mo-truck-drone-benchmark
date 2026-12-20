@@ -909,7 +909,7 @@ setup = [("Instance", ["Bộ chính 24: file thứ 1 và 5 của mỗi họ C1, 
                        "Bộ rộng: cả 112 instance"]),
          ("Ngân sách", ["Cùng thời gian thực mỗi lần chạy: 60 s (bộ chính), 30 s (bộ rộng)",
                         "Cùng máy Apple M4 Pro, 6 tiến trình song song"]),
-         ("Seed", ["10 seed (bộ chính), 5 seed (bộ rộng)", "Bản +: 12 instance B × 5 seed (bộ A chạy sau)", "Báo cáo mọi lần chạy, không chọn seed"]),
+         ("Seed", ["10 seed (bộ chính), 5 seed (bộ rộng)", "Bản +: 24 instance bộ chính × 10 seed", "Báo cáo mọi lần chạy, không chọn seed"]),
          ("Thuật toán so sánh", ["Bản gốc: NSGA-II, NSGA-III, MOEA/D (mã hoá chung) và NSALNS (Peng 2025)",
                                  "Bản + : cùng 4 thuật toán, tăng cường bằng kỹ thuật VRPTW trong tài liệu (slide sau)"])]
 for k, (h, body) in enumerate(setup):
@@ -1098,10 +1098,10 @@ for part in range(2):
              "chuẩn nhỏ (trừ RC201_B: 1 seed không khả thi nên độ lệch 0.29). Ở biến thể B các thuật toán khác thường "
              "không khả thi ở nhiều seed, ví dụ C201_B: MOEA/D và NSALNS 0/10.")
 
-# ---------------------------------------------------------------- v3: main set type B vs the strengthened baselines
-LIT_MD = "results/summary_main_lit_B5.md"
+# ---------------------------------------------------------------- v3: main set (24 instances) vs the strengthened baselines
+LIT_MD = "results/summary_main_lit_10.md"
 import os
-if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselines
+if os.path.exists(LIT_MD):        # the main-set run with the strengthened baselines
     ALGP = ["PRISM-HGS", "NSGA-II+", "NSGA-III+", "MOEA/D+", "NSALNS+"]
     lit_raw = {r[0]: r for r in md_table(LIT_MD, "## HV theo instance")}
     lit_norm = md_table(LIT_MD, "## HV chuẩn hoá theo instance")
@@ -1109,46 +1109,57 @@ if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselin
     lit_other = {r[0]: r[1:] for r in md_table(LIT_MD, "## Chỉ số khác")}
     lit_te = md_table(LIT_MD, "## Makespan nhỏ nhất và năng lượng nhỏ nhất")
     n_seeds = int(re.search(r"\((\d+)/(\d+)\)", lit_raw["C101_B"][1]).group(2))
+    n_inst = len(lit_te)
+    half = (n_inst + 1) // 2
 
-    lrows = [["Instance"] + ALGP]
-    best_cells = []
+    def bold_best(tbl, rows, smaller_is_better=False):
+        """Bold red the best mean of every row (ties included)."""
+        for i in range(1, len(rows)):
+            means = [float(rows[i][j].split(" ")[0]) for j in range(1, 6)]
+            best = min(means) if smaller_is_better else max(means)
+            for j in range(1, 6):
+                if abs(means[j - 1] - best) < 1e-9:
+                    for r in tbl.cell(i, j).text_frame.paragraphs[0].runs:
+                        r.font.bold = True
+                        r.font.color.rgb = RED
+
+    # HV table, one row per instance, split over two slides
+    hv_rows = []
+    avg_row = None
     for r in lit_norm:
         if r[0] == "Trung bình":
-            lrows.append(["Trung bình 12"] + r[1:6])
-            best_cells.append(1 + max(range(5), key=lambda j: float(r[1 + j])))
+            avg_row = ["Trung bình %d" % n_inst] + r[1:6]
             continue
         cells = [r[0]]
-        means = []
         for j in range(1, 6):
             val = r[j].replace("*", "")
-            means.append(float(val.split(" ")[0]))
             raw = lit_raw[r[0]][j]
             feas = re.search(r"\((\d+)/(\d+)\)", raw)
             if feas.group(1) != feas.group(2):
                 val += " (%s/%s)" % feas.groups()
             mark = raw.strip()[-1]
-            if j > 1 and mark in "+-=":
-                val += "  " + {"+": "▲", "-": "▼", "=": "≈"}[mark]
+            if j > 1 and mark in "+-−":
+                val += "  " + ("▲" if mark == "+" else "▼")
             cells.append(val)
-        best_cells.append(1 + max(range(5), key=lambda j: means[j]))
-        lrows.append(cells)
-    s = content("Bộ B, baseline bản +: HV chuẩn hoá từng instance")
-    CHANGED.append("Bộ B, baseline bản +: HV chuẩn hoá từng instance")
-    tbl = table(s, 0.5, 0.95, 12.35, lrows, [1.45, 2.1, 2.2, 2.2, 2.2, 2.2], size=12.5, head_size=13.5, row_h=0.355,
-                head_h=0.42, bold_first_col=True, highlight=[len(lrows) - 1])
-    for i in range(1, len(lrows)):
-        row_means = [float(lrows[i][j].split(" ")[0]) for j in range(1, 6)]
-        for j in range(1, 6):
-            if row_means[j - 1] >= max(row_means) - 1e-9:
-                for r in tbl.cell(i, j).text_frame.paragraphs[0].runs:
-                    r.font.bold = True
-                    r.font.color.rgb = RED
-    source(s, "Trung bình ± độ lệch chuẩn qua %d seed × 60 s; đỏ đậm = cao nhất mỗi dòng; (k/%d) = số lần chạy khả thi khi dưới %d/%d; "
-              "▲ PRISM-HGS hơn có ý nghĩa (Wilcoxon, α = 0.05), không dấu = không khác biệt. PRISM-HGS: kết quả v4 (seed 1–%d). Nguồn: %s"
-              % (n_seeds, n_seeds, n_seeds, n_seeds, n_seeds, LIT_MD))
-    notes(s, "So sánh lại trên 12 instance biến thể B của bộ chính với bốn baseline bản +. Front tham chiếu được tính lại từ "
-             "các lần chạy trong bảng này, nên số HV không so trực tiếp với bảng của baseline bản gốc.")
+        hv_rows.append(cells)
+    for part in range(2):
+        slide_name = "Bộ chính, baseline bản +: HV chuẩn hoá từng instance (%d/2)" % (part + 1)
+        s = content(slide_name)
+        CHANGED.append(slide_name)
+        rows = [["Instance"] + ALGP] + hv_rows[part * half:(part + 1) * half]
+        if part == 1:
+            rows.append(avg_row)
+        tbl = table(s, 0.5, 0.95, 12.35, rows, [1.45, 2.1, 2.2, 2.2, 2.2, 2.2], size=12.5, head_size=13.5, row_h=0.37,
+                    head_h=0.42, bold_first_col=True, highlight=[len(rows) - 1] if part == 1 else None)
+        bold_best(tbl, rows)
+        source(s, "Trung bình ± độ lệch chuẩn qua %d seed × 60 s; đỏ đậm = cao nhất mỗi dòng; (k/%d) = số lần chạy khả thi khi dưới "
+                  "%d/%d; ▲ PRISM-HGS hơn có ý nghĩa, ▼ kém hơn có ý nghĩa (Wilcoxon, α = 0.05), không dấu = không khác biệt. "
+                  "PRISM-HGS: kết quả v4. Nguồn: %s" % (n_seeds, n_seeds, n_seeds, n_seeds, LIT_MD))
+        notes(s, "So sánh lại trên cả 24 instance của bộ chính với bốn baseline bản +, 10 seed. Front tham chiếu được tính lại "
+                 "từ các lần chạy trong bảng này, nên số HV không so trực tiếp với bảng của baseline bản gốc. "
+                 + ("Ô duy nhất PRISM-HGS thua có ý nghĩa là RC205_A (cửa sổ thời gian rộng)." if part == 1 else ""))
 
+    # PRISM-HGS against the best baseline of every instance, at both ends of the front
     pr_te = []
     for r in lit_te:
         vals = []
@@ -1157,14 +1168,16 @@ if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselin
             vals.append((float(m.group(1)), float(m.group(2))) if m else None)
         others = [v for v in vals[1:] if v]
         if vals[0] and others:
-            pr_te.append((r[0], vals[0][0] / min(v[0] for v in others) - 1, vals[0][1] / min(v[1] for v in others) - 1))
+            pr_te.append((r[0], vals[0][0] / min(v[0] for v in others) - 1, vals[0][1] / min(v[1] for v in others) - 1,
+                          round(min(v[1] for v in others), 1) < round(vals[0][1], 1)))
     t_mean = sum(x[1] for x in pr_te) / len(pr_te) * 100
     e_mean = sum(x[2] for x in pr_te) / len(pr_te) * 100
     t_worst = max(pr_te, key=lambda x: x[1])
     e_worst = max(pr_te, key=lambda x: x[2])
-    norm_avg = dict(zip(ALGP, lrows[-1][1:]))
-    s = content("Bộ B, baseline bản +: tóm tắt")
-    CHANGED.append("Bộ B, baseline bản +: tóm tắt")
+    losses = [r[0] for r in hv_rows if r[2].endswith("▼")]
+    norm_avg = dict(zip(ALGP, avg_row[1:]))
+    s = content("Bộ chính, baseline bản +: tóm tắt")
+    CHANGED.append("Bộ chính, baseline bản +: tóm tắt")
     cards = [("%s / %s / %s" % tuple(lit_wtl[a]), "PRISM-HGS thắng / hoà / thua so với " + a) for a in ALGP[1:]]
     for k, (n, lab) in enumerate(cards):
         x = 0.5 + k * 3.13
@@ -1174,9 +1187,9 @@ if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselin
             {"text": lab, "size": 14, "color": INK, "space": 0}])
     stats = [("%s" % norm_avg["PRISM-HGS"], "HV chuẩn hoá trung bình — " + " · ".join("%s %s" % (a, norm_avg[a]) for a in ALGP[1:])),
              ("%s" % lit_other["PRISM-HGS"][0], "lần chạy khả thi — " + " · ".join("%s %s" % (a, lit_other[a][0].split("/")[0]) for a in ALGP[1:])),
-             (("%+.0f%%" % e_mean).replace("-", "−"),
-              "năng lượng nhỏ nhất của PRISM-HGS so với baseline tốt nhất từng instance (tb); baseline thấp hơn ở %d/12, "
-              "nhiều nhất %+.0f%% ở %s" % (sum(1 for x in pr_te if x[2] > 1e-9), e_worst[2] * 100, e_worst[0])),
+             (("%+.1f%%" % e_mean).replace("-", "−"),
+              "năng lượng nhỏ nhất của PRISM-HGS so với baseline tốt nhất từng instance (tb); baseline thấp hơn ở %d/%d, "
+              "nhiều nhất %+.1f%% ở %s" % (sum(1 for x in pr_te if x[3]), n_inst, e_worst[2] * 100, e_worst[0])),
              (("%+.1f%%" % t_mean).replace("-", "−"),
               "makespan nhỏ nhất, cùng cách so (tb); " + ("không instance nào PRISM-HGS kém hơn" if t_worst[1] <= 1e-9
               else "tệ nhất %+.1f%% ở %s" % (t_worst[1] * 100, t_worst[0])))]
@@ -1185,14 +1198,13 @@ if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselin
         box(s, x, y, 6.0, 1.45)
         text(s, x + 0.2, y + 0.08, 5.6, 1.35, [{"text": n, "size": 30, "bold": True, "color": RED, "space": 0},
                                               {"text": lab, "size": 13.5, "color": INK, "space": 0}])
-    source(s, "12 instance B × %d seed × 60 s; năng lượng / makespan nhỏ nhất: trung bình qua các lần chạy khả thi. Bộ A với baseline "
-              "bản + chưa chạy. Nguồn: %s" % (n_seeds, LIT_MD))
-    notes(s, "Tóm tắt so sánh với baseline bản +. Chỉ có biến thể B; biến thể A sẽ chạy sau nên chưa kết luận trên toàn bộ chính.")
+    source(s, "%d instance (A và B) × %d seed × 60 s; thua có ý nghĩa: %s. Năng lượng / makespan nhỏ nhất: trung bình qua các lần "
+              "chạy khả thi. Nguồn: %s" % (n_inst, n_seeds, ", ".join(losses) or "không có", LIT_MD))
+    notes(s, "Tóm tắt so sánh với baseline bản + trên cả 24 instance. PRISM-HGS thắng phần lớn, hoà 6 instance và thua "
+             "ở %s, một instance cửa sổ thời gian rộng; ở đó baseline bản + tìm được đầu năng lượng tốt hơn." % ", ".join(losses))
 
     # the two ends of the front, per instance: best makespan and best energy of each row in bold red
-    s = content("Bộ B, baseline bản +: hai đầu của front (T_min / E_min)")
-    CHANGED.append("Bộ B, baseline bản +: hai đầu của front (T_min / E_min)")
-    te_rows = [["Instance"] + ALGP]
+    te_rows = []
     te_vals = []
     for r in lit_te:
         vals = []
@@ -1201,33 +1213,39 @@ if os.path.exists(LIT_MD):        # the type-B run with the strengthened baselin
             vals.append((round(float(m.group(1))), round(float(m.group(2)), 1)) if m else None)
         te_vals.append(vals)
         te_rows.append([r[0]] + ["%.0f / %.1f" % v if v else "không khả thi" for v in vals])
-    tbl = table(s, 0.5, 0.95, 12.35, te_rows, [1.45, 2.18, 2.18, 2.18, 2.18, 2.18], size=12.5, head_size=13.5,
-                row_h=0.37, head_h=0.42, bold_first_col=True)
     e_better = 0
-    for i, vals in enumerate(te_vals, start=1):
-        found = [v for v in vals if v]
-        best_t = min(v[0] for v in found)
-        best_e = min(v[1] for v in found)
+    for vals in te_vals:
         others = [v for v in vals[1:] if v]
         if vals[0] and others and min(v[1] for v in others) < vals[0][1] - 1e-9:
             e_better += 1
-        for j, v in enumerate(vals, start=1):
-            if not v:
-                continue
-            para = tbl.cell(i, j).text_frame.paragraphs[0]
-            for run in list(para.runs):
-                run._r.getparent().remove(run._r)
-            for piece, good in (("%.0f" % v[0], v[0] <= best_t + 1e-9), (" / ", False),
-                                ("%.1f" % v[1], v[1] <= best_e + 1e-9)):
-                run = para.add_run()
-                run.text = piece
-                style_run(run, 12.5, RED if good else INK, bold=good)
-    source(s, "Ô: makespan nhỏ nhất (phút) / năng lượng nhỏ nhất (kWh), trung bình qua các lần chạy khả thi của %d seed; đỏ đậm = "
-              "tốt nhất mỗi dòng, tính riêng từng mục tiêu. Baseline có năng lượng nhỏ nhất thấp hơn PRISM-HGS ở %d/12 instance. "
-              "Nguồn: %s" % (n_seeds, e_better, LIT_MD))
-    notes(s, "Hai đầu của front. Ở đầu makespan nhỏ nhất, PRISM-HGS tốt nhất ở mọi instance (RC205_B hoà). Ở đầu năng "
-             "lượng nhỏ nhất, baseline bản + tốt hơn PRISM-HGS một chút ở %d/12 instance, chênh vài phần trăm; PRISM-HGS "
-             "vẫn có HV cao hơn vì front dài hơn và giữ khả thi ở mọi lần chạy." % e_better)
+    for part in range(2):
+        slide_name = "Bộ chính, baseline bản +: hai đầu của front (%d/2)" % (part + 1)
+        s = content(slide_name)
+        CHANGED.append(slide_name)
+        rows = [["Instance"] + ALGP] + te_rows[part * half:(part + 1) * half]
+        tbl = table(s, 0.5, 0.95, 12.35, rows, [1.45, 2.18, 2.18, 2.18, 2.18, 2.18], size=12.5, head_size=13.5,
+                    row_h=0.37, head_h=0.42, bold_first_col=True)
+        for i, vals in enumerate(te_vals[part * half:(part + 1) * half], start=1):
+            found = [v for v in vals if v]
+            best_t = min(v[0] for v in found)
+            best_e = min(v[1] for v in found)
+            for j, v in enumerate(vals, start=1):
+                if not v:
+                    continue
+                para = tbl.cell(i, j).text_frame.paragraphs[0]
+                for run in list(para.runs):
+                    run._r.getparent().remove(run._r)
+                for piece, good in (("%.0f" % v[0], v[0] <= best_t + 1e-9), (" / ", False),
+                                    ("%.1f" % v[1], v[1] <= best_e + 1e-9)):
+                    run = para.add_run()
+                    run.text = piece
+                    style_run(run, 12.5, RED if good else INK, bold=good)
+        source(s, "Ô: makespan nhỏ nhất (phút) / năng lượng nhỏ nhất (kWh), trung bình qua các lần chạy khả thi của %d seed; đỏ đậm = "
+                  "tốt nhất mỗi dòng, tính riêng từng mục tiêu. Baseline có năng lượng nhỏ nhất thấp hơn PRISM-HGS ở %d/%d instance. "
+                  "Nguồn: %s" % (n_seeds, e_better, n_inst, LIT_MD))
+        notes(s, "Hai đầu của front. Ở đầu makespan nhỏ nhất, PRISM-HGS tốt nhất hoặc hoà ở mọi instance. Ở đầu năng "
+                 "lượng nhỏ nhất, baseline bản + thấp hơn PRISM-HGS ở %d/%d instance, phần lớn dưới 3%%; chênh rõ nhất ở "
+                 "R205_A và RC205_A (cửa sổ thời gian rộng)." % (e_better, n_inst))
     LIT_SUMMARY = dict(wtl=lit_wtl, norm=norm_avg, e_better=e_better, n=n_seeds)
 
 s = content("HV theo họ instance")
@@ -1446,8 +1464,8 @@ notes(s, "Ba lý do chính. Quan trọng nhất là chuyển phần ràng buộc
 
 s = content("Hạn chế và mối đe doạ tính hợp lệ")
 CHANGED.append("Hạn chế và mối đe doạ tính hợp lệ")
-lims = [("Baseline mạnh hơn", "Với baseline bản +, PRISM-HGS không còn thắng mọi instance: hoà 5–6/12 instance B, năng lượng nhỏ "
-                              "nhất kém hơn ở 7/12; bộ A với bản + chưa chạy. Bản gốc: MOEA có makespan nhỏ hơn ở 15/112."),
+lims = [("Baseline mạnh hơn", "Với baseline bản +, PRISM-HGS không còn thắng mọi instance: hoà 6/24, thua RC205_A; năng lượng nhỏ "
+                              "nhất kém hơn ở 14/24 (rõ nhất R205_A, RC205_A). Bản gốc: MOEA có makespan nhỏ hơn ở 15/112."),
         ("Phạm vi thử nghiệm", "30–60 s × 5–10 seed, ngắn hơn giao thức 600 s × 30 lần; chỉ Solomon 100 khách. NSALNS là bản cài lại "
                                "có điều chỉnh (bài gốc không có cửa sổ thời gian, pin) và mới chạy bộ chính."),
         ("Chọn cấu hình", "Một phần cấu hình được chọn trên 6 instance thuộc bộ chính; phần còn lại chọn ngoài bộ chính nhưng vẫn nằm trong bộ 112."),
@@ -1467,14 +1485,14 @@ text(s, 0.75, 1.2, 5.55, 5.0, [
     {"text": "PRISM-HGS tách thứ tự khách khỏi quyết định phục vụ và giải phần sau bằng Route DP", "size": 18, "color": WHITE, "space": 14},
     {"text": "Baseline bản gốc: thắng có ý nghĩa ở 24/24 instance bộ chính và 110–111/112 instance bộ rộng", "size": 16,
      "color": WHITE, "space": 10},
-    {"text": "Baseline bản + (sát BKS khi tắt drone): ở 12 instance B, thắng 6–7, hoà 5–6, không thua; HV 0.85 so "
-             "với 0.53–0.54", "size": 16, "color": WHITE, "space": 10},
-    {"text": "Lợi thế bền nhất: giữ khả thi (60/60 lần chạy) và đầu makespan; ở đầu năng lượng, baseline bản + ngang "
-             "hoặc nhỉnh hơn ở 7/12 instance B", "size": 16, "color": WHITE, "space": 0}])
+    {"text": "Baseline bản + (sát BKS khi tắt drone): ở 24 instance × 10 seed, thắng 17, hoà 6, thua 1 (RC205_A); "
+             "HV 0.87 so với 0.62", "size": 16, "color": WHITE, "space": 10},
+    {"text": "Lợi thế bền nhất: giữ khả thi (239/240 lần chạy) và đầu makespan; ở đầu năng lượng, baseline bản + "
+             "nhỉnh hơn ở 14/24 instance", "size": 16, "color": WHITE, "space": 0}])
 box(s, 6.85, 1.05, 6.0, 5.2)
 text(s, 7.1, 1.2, 5.55, 5.0, [
     {"text": "Hướng phát triển", "size": 19, "bold": True, "color": NAVY, "space": 10},
-    {"text": "Chạy baseline bản + trên bộ A và thêm seed; cải thiện đầu năng lượng (bản + nhỉnh hơn ở 7/12 instance B)", "bullet": True, "size": 17, "space": 10},
+    {"text": "Cải thiện đầu năng lượng và các instance cửa sổ rộng (bản + nhỉnh hơn ở 14/24, thắng ở RC205_A)", "bullet": True, "size": 17, "space": 10},
     {"text": "Chạy theo giao thức đầy đủ (600 s, 30 lần), NSALNS trên bộ rộng và bộ Homberger 200+ khách", "bullet": True, "size": 17, "space": 10},
     {"text": "Ablation đầy đủ cho cấu hình có Spread", "bullet": True, "size": 17, "space": 10},
     {"text": "Mở rộng sang môi trường động / bất định (thời tiết, đường bị cắt thay đổi) — hướng được review nhấn mạnh", "bullet": True, "size": 17, "space": 0}])

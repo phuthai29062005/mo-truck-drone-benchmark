@@ -24,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 TEMPLATE = "slides/_render/hust.pptx"
-OUT = "slides/PRISM-HGS_slides_v6.pptx"     # v1 to v5 are kept; v4 holds the user's own edits of 21/12
+OUT = "slides/PRISM-HGS_slides_v7.pptx"     # v1 to v6 are kept; v4 holds the user's own edits of 21/12
 
 NAVY = RGBColor(0x00, 0x33, 0x66)
 RED = RGBColor(0xC0, 0x20, 0x34)
@@ -700,37 +700,33 @@ notes(s, "Mã giả của Route DP. S_p là tập nhãn sau khi đã xử lý p 
          "linh hoạt (D-F); trước khi phóng, xe có thể chạy tới điểm linh hoạt gần j (F-jump).")
 
 
-s = content("Route DP: độ phức tạp và bài nhiều khách hơn")
-box(s, 0.5, 0.95, 6.3, 0.85, fill=NAVY)
-text(s, 0.7, 0.98, 5.9, 0.8, [
-    {"text": "Một route n khách:  O(n · (1+F) · K · s² · I)", "size": 19, "bold": True, "color": WHITE, "space": 0},
-    {"text": "tuyến tính theo n; F, K, s, I là hằng số cố định", "size": 13.5, "color": WHITE, "space": 0}],
+s = content("Route DP: độ phức tạp O(n)")
+box(s, 0.5, 1.05, 6.3, 1.9, fill=NAVY)
+text(s, 0.7, 1.1, 5.9, 1.8, [
+    {"text": "O(n)", "size": 54, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space": 0},
+    {"text": "n = số khách của route", "size": 17, "color": WHITE, "align": PP_ALIGN.CENTER, "space": 0}],
      anchor=MSO_ANCHOR.MIDDLE)
-sym = [["Ký hiệu", "Ý nghĩa (giá trị dùng trong bài)"],
-       ["n", "số khách của route"],
-       ["1 + F", "số nút ở một vị trí: khách vừa giao hoặc 1 trong F = 10 điểm linh hoạt (đo được: 2–3)"],
-       ["K", "nhãn tối đa mỗi nút: 16 (8 nếu route > 15 khách)"],
-       ["s²", "nhánh mỗi nhãn ≈ (1+s)(2+s): phóng / hạ ở khách hoặc s điểm gần nhất (s = 3; 2 nếu route > 15)"],
-       ["I", "số bước chia đôi tìm thời gian sạc trong Fly: ≤ 45"]]
-table(s, 0.5, 1.95, 6.3, sym, [0.95, 5.35], size=12, head_size=12.5, row_h=0.5, head_h=0.36, bold_first_col=True)
-text(s, 0.5, 5.12, 6.3, 1.2, [
-    {"runs": [("Cả lời giải: ", {"bold": True}), ("tổng các route = N khách → O(N) mỗi lần giải mã, cộng Outer Split "
-                                                  "(nhỏ). Chi phí theo tổng số khách, không theo số route.", {})],
-     "size": 12.5, "space": 4},
-    {"runs": [("Giới hạn K giữ DP tuyến tính; ", {"bold": True, "color": RED}),
-              ("không giới hạn thì số nhãn có thể tăng theo hàm mũ. Khi chạm K, DP thành tìm kiếm chùm (xấp xỉ).", {})],
-     "size": 12.5, "space": 0}])
+card(s, 0.5, 3.15, 6.3, 3.0, "Vì sao tuyến tính?", [
+    {"text": "DP đi qua từng khách đúng một lần, theo thứ tự cố định", "bullet": True, "size": 16.5, "space": 8},
+    {"text": "Ở mỗi khách, số nhãn giữ lại và số cách thử drone đều có trần → việc mỗi khách bị chặn bởi hằng số",
+     "bullet": True, "size": 16.5, "space": 8},
+    {"runs": [("Cả lời giải N khách: O(N)", {"bold": True, "color": RED}), (" mỗi lần giải mã các route", {})],
+     "bullet": True, "size": 16.5, "space": 0}])
 meas = [["n khách / route", "C201_A", "R201_A"],
-        ["10", "0.4 ms", "1.8 ms"], ["20", "1.3 ms", "12 ms"], ["40", "4.5 ms", "46 ms"],
-        ["80", "13 ms", "93 ms"], ["100", "33 ms", "121 ms"]]
-text(s, 7.1, 0.98, 5.75, 0.4, [{"text": "Đo trên máy này (một route, trường hợp xấu nhất)", "size": 15, "bold": True,
-                                "color": NAVY, "space": 0}])
-table(s, 7.1, 1.4, 5.75, meas, [2.15, 1.8, 1.8], size=13, head_size=13, row_h=0.32, head_h=0.36, bold_first_col=True)
-notes(s, "Độ phức tạp của Route DP cho một route n khách. Ở mỗi vị trí p, nhãn được gom theo nút: xe có thể đứng ở "
-         "khách vừa giao hoặc ở một điểm linh hoạt, nên có tối đa 1 + F nút; mỗi nút giữ tối đa K nhãn; mỗi nhãn sinh "
-         "khoảng (1+s)(2+s) con; mỗi lần gọi Fly tốn tối đa I bước chia đôi. Các hệ số này cố định nên thời gian tuyến "
-         "tính theo n, và một lần giải mã cả lời giải tuyến tính theo tổng số khách N. Bài nhiều khách hơn vẫn chạy "
-         "được; vấn đề là ngân sách thời gian và các toán tử O(N²), không phải DP.")
+        ["10", "0.4 ms", "1.8 ms"], ["40", "4.5 ms", "46 ms"], ["100", "33 ms", "121 ms"]]
+text(s, 7.1, 1.05, 5.75, 0.45, [{"text": "Thời gian đo (một route, trường hợp xấu nhất)", "size": 17, "bold": True,
+                                 "color": NAVY, "space": 0}])
+table(s, 7.1, 1.6, 5.75, meas, [2.15, 1.8, 1.8], size=17, head_size=16, row_h=0.6, head_h=0.6, bold_first_col=True)
+text(s, 7.1, 4.2, 5.75, 1.2, [{"text": "Route ngắn chưa chạm trần số nhãn nên lúc đầu thời gian tăng nhanh hơn n; "
+                                       "trần này là điều giữ cho DP tuyến tính.", "size": 15, "color": INK, "space": 0}])
+notes(s, "Nói ngắn: Route DP là O(n). Nếu bị hỏi hằng số gồm những gì, công thức đầy đủ là O(n · (1+F) · K · s² · I). "
+         "1+F: số nút ở một vị trí, khách vừa giao hoặc 1 trong F = 10 điểm linh hoạt (đo được 2–3). "
+         "K: số nhãn tối đa mỗi nút, 16, hoặc 8 nếu route dài hơn 15 khách. "
+         "s²: mỗi nhãn sinh khoảng (1+s)(2+s) con, s = 3 điểm gần nhất, hoặc 2 nếu route dài hơn 15 khách. "
+         "I: tối đa 45 bước chia đôi tìm thời gian sạc. Tất cả đều cố định, không phụ thuộc n. "
+         "Nếu bỏ trần K, số nhãn có thể tăng theo hàm mũ; vì có trần K nên khi chạm trần DP là xấp xỉ (tìm kiếm chùm). "
+         "O(N) là chi phí Route DP cho mọi route; Outer Split là bước nhỏ cộng thêm. "
+         "Số đo đầy đủ C201_A / R201_A: 10 khách 0.4 / 1.8 ms, 20: 1.3 / 12, 40: 4.5 / 46, 80: 13 / 93, 100: 33 / 121 ms.")
 
 s = content("Outer Split: ghép front của các route")
 picture(s, "slides/figs/outer_split.png", 1.53, 0.92, h=3.0)

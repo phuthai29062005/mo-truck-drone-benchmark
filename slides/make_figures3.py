@@ -2,9 +2,9 @@
 
 Run from the repository root:  python3 slides/make_figures3.py
 - route_dp_moves.png: labelled sketch of the four Route DP transitions (not a result).
-- hv_real.png: HV on two real instances (C101_A, R205_A): median-HV run of PRISM-HGS and of the best
+- hv_real_v4.png: HV on two real instances (C101_A, R205_A): median-HV run of PRISM-HGS and of the best
   other algorithm, in the normalised box used by scripts/summarize.py, dominated areas shaded.
-- convergence_norm.png: the convergence curves of results/summary_main10_nsalns.md
+- convergence_v4.png: the convergence curves of results/summary_main_lit_ga3.md
   (same computation as scripts/summarize.py), divided by 1.21 so the axis is the
   normalised HV used everywhere else in the deck.
 """
@@ -84,7 +84,7 @@ def route_dp_moves():
 
 
 def convergence():
-    folder = "results/main10_v4_nsalns"
+    folder = "results/main_lit_cmp_ga3"
     names = ["C101_B", "R101_A", "RC105_B", "C201_A", "C201_B", "R205_A", "R201_B", "RC201_B"]
     runs = load(folder)
     references = indicators(runs)
@@ -115,7 +115,7 @@ def convergence():
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     fig.tight_layout()
-    save(fig, "convergence_norm.png")
+    save(fig, "convergence_v4.png")
 
 
 def staircase(points):
@@ -138,7 +138,7 @@ def staircase(points):
 
 
 def hv_real():
-    folder = "results/main10_v4_nsalns"
+    folder = "results/main_lit_cmp_ga3"
     names = ["C101_A", "R205_A"]
     runs = load(folder)
     references = indicators(runs)
@@ -191,7 +191,7 @@ def hv_real():
         print(name, {a: round(medians[a]["hvn"], 3) for a in medians}, "means", {a: round(v, 3) for a, v in means.items()},
               "lo", lo, "worst", worst)
     fig.tight_layout()
-    save(fig, "hv_real.png")
+    save(fig, "hv_real_v4.png")
 
 
 if __name__ == "__main__":

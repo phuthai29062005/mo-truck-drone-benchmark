@@ -24,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 TEMPLATE = "slides/_render/hust.pptx"
-OUT = "slides/PRISM-HGS_slides_v7.pptx"     # v1 to v6 are kept; v4 holds the user's own edits of 21/12
+OUT = "slides/PRISM-HGS_slides_v8.pptx"     # v1 to v7 are kept; v4 holds the user's own edits of 21/12
 
 NAVY = RGBColor(0x00, 0x33, 0x66)
 RED = RGBColor(0xC0, 0x20, 0x34)
@@ -405,11 +405,6 @@ for j in range(1, 7):
 for r in tbl.cell(6, 7).text_frame.paragraphs[0].runs:
     r.font.bold = True
     r.font.color.rgb = RED
-text(s, 0.5, 5.8, 12.35, 0.55, [{"runs": [
-    ("Mỗi công trình chỉ xét 1–2 yếu tố; ", {"bold": True, "color": NAVY}),
-    ("Zhang 2026 gần bài này nhất (nhiều xe tải + front Pareto), nhưng không có cửa sổ thời gian, "
-     "điểm hạ linh hoạt và sạc từng phần.", {})], "size": 15, "space": 0}])
-source(s, "Mỗi cột: công trình có xét yếu tố đó (✓) hay không (✗). Số trong ngoặc là số thứ tự ở trang tài liệu tham khảo.")
 notes(s, "Đọc theo cột: Murray & Chu là bài gốc 1 xe tải + 1 drone; Sacramento mở rộng ra nhiều xe tải; Salama & Srinivas "
          "đưa ra điểm hạ linh hoạt (điểm dừng không phải khách); Yin thêm cửa sổ thời gian và dùng thuật toán gán nhãn "
          "giống Route DP; Zhang 2026 tìm cả front Pareto cho nhiều xe tải. Không bài nào có đủ 6 yếu tố "
@@ -1203,7 +1198,7 @@ TEAM_MD = "results/summary_team_csv_112.md"
 team = [[c.strip() for c in ln.strip("|\n").split("|")] for ln in open(TEAM_MD) if ln.startswith("|")][2:]
 rows = [["Họ", "Số\ninstance", "HV trung bình\nPRISM-HGS", "HV trung bình\nε-AMOSA-ALNS", "Độ lệch chuẩn\nPRISM-HGS",
          "Độ lệch chuẩn\nε-AMOSA-ALNS", "Lần chạy khả thi\nPRISM-HGS", "Lần chạy khả thi\nε-AMOSA-ALNS"]] + team
-s = content("PRISM-HGS và ε-AMOSA-ALNS: 112 instance × 5 seed × 60 s")
+s = content("So với ε-AMOSA-ALNS (Zhang 2026): 112 instance × 5 seed")
 tbl = table(s, 0.5, 1.0, 12.35, rows, [1.5, 1.0, 1.6, 1.7, 1.6, 1.7, 1.6, 1.65], size=13.5, head_size=12, row_h=0.355,
             head_h=0.6, bold_first_col=True, highlight=[len(rows) - 1])
 for i, c in enumerate(team, start=1):      # only the feasible counts are on a common scale
@@ -1222,53 +1217,14 @@ text(s, 0.65, 4.98, 5.7, 1.24, [
 box(s, 6.85, 4.95, 6.0, 1.3, fill=REDTINT)
 text(s, 7.0, 4.98, 5.7, 1.24, [
     {"runs": [("Cách đọc: ", {"bold": True, "color": RED}),
-              ("HV mỗi thuật toán chuẩn hoá theo các lần chạy của chính nó, nên hai cột HV không cùng thang và không dùng để "
-               "xếp hạng. So trên cùng thang: slide sau.", {})], "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-source(s, "HV chưa chia cho 1.21 (tối đa 1.21). Độ lệch chuẩn: qua 5 seed, lấy trung bình trên các instance. Đỏ đậm = khả thi nhiều hơn. "
+              ("HV mỗi thuật toán chuẩn hoá theo các lần chạy của chính nó: cho biết độ ổn định giữa các seed, "
+               "chưa dùng để xếp hạng hai thuật toán.", {})], "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+source(s, "60 s mỗi lần chạy. HV chưa chia cho 1.21 (tối đa 1.21). Độ lệch chuẩn: qua 5 seed, lấy trung bình trên các instance. Đỏ đậm = khả thi nhiều hơn. "
           "Nguồn: %s" % TEAM_MD)
 notes(s, "Tổng hợp từ hai file hv_summary của nhóm. HV ở đây cho biết các lần chạy gần front tốt nhất của chính thuật toán đó đến đâu: "
          "PRISM-HGS ổn định hơn. Nó không cho biết front nào tốt hơn. Ví dụ RC205_A: theo hai file là 0.959 và 0.528, nhưng trên cùng "
          "thang thì lời giải của ε-AMOSA-ALNS (seed 1, chạy thử) trội mọi front của PRISM-HGS. Muốn xếp hạng trên 112 instance cần file "
          "front gốc của cả hai.")
-
-# one-seed trial of the adapted algorithm of Zhang et al. 2026 (scripts/compare_eps_trial.py)
-EPS_MD = "results/summary_eps_trial_6x1.md"
-eps_rows = [[c.strip() for c in ln.strip("|\n").split("|")] for ln in open(EPS_MD) if ln.startswith("|")][2:]
-rows = [["Instance", "HV PRISM-HGS\ntb 10 seed (min–max)", "HV ε-AMOSA-ALNS\n1 seed", "PRISM-HGS\nT_min / E_min (tb)",
-         "ε-AMOSA-ALNS\nlời giải duy nhất T / E", "PRISM-HGS trội\n(số lần chạy)", "Bị trội hết\n(số lần chạy)"]]
-for c in eps_rows:
-    rows.append([c[0], "%s (%s–%s)" % (c[1], c[2], c[3]), c[4], "%s / %s" % (c[7], c[8]), "%s / %s" % (c[5], c[6]), c[9], c[10]])
-hv_p = [float(c[1]) for c in eps_rows]
-hv_e = [float(c[4]) for c in eps_rows]
-rows.append(["Trung bình", "%.3f" % (sum(hv_p) / len(hv_p)), "%.3f" % (sum(hv_e) / len(hv_e)), "", "", "", ""])
-s = content("So với ε-AMOSA-ALNS trên cùng thang HV: chạy thử 6 instance")
-tbl = table(s, 0.5, 1.0, 12.35, rows, [1.45, 2.3, 1.75, 1.75, 1.9, 1.75, 1.45], size=13.5, head_size=12, row_h=0.41,
-            head_h=0.72, bold_first_col=True, highlight=[len(rows) - 1])
-for i, (a, b) in enumerate(zip(hv_p + [sum(hv_p) / len(hv_p)], hv_e + [sum(hv_e) / len(hv_e)]), start=1):
-    for j, good in ((1, a >= b), (2, b >= a)):
-        for run in tbl.cell(i, j).text_frame.paragraphs[0].runs:
-            if good:
-                run.font.bold = True
-                run.font.color.rgb = RED
-n_win = sum(a > b for a, b in zip(hv_p, hv_e))
-box(s, 0.5, 4.8, 6.0, 1.3)
-text(s, 0.65, 4.83, 5.7, 1.24, [
-    {"text": "PRISM-HGS có HV cao hơn ở %d/%d instance; mỗi lần chạy cho cả một front, ε-AMOSA-ALNS chỉ cho 1 lời giải"
-             % (n_win, len(hv_p)), "bullet": True, "size": 14, "space": 4},
-    {"text": "ε-AMOSA-ALNS tốt hơn ở R205_A và RC205_A (cửa sổ rộng); ở RC205_A nó trội mọi front của PRISM-HGS",
-     "bullet": True, "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-box(s, 6.85, 4.8, 6.0, 1.3, fill=REDTINT)
-text(s, 7.0, 4.83, 5.7, 1.24, [
-    {"runs": [("Kết quả sơ bộ: ", {"bold": True, "color": RED}),
-              ("ε-AMOSA-ALNS mới chạy 1 seed nên chưa kiểm định thống kê được, chưa kết luận thắng / thua. "
-               "Cùng máy, cùng mô hình, 60 s mỗi lần chạy.", {})], "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
-source(s, "HV chuẩn hoá trên cùng một thang (gộp PRISM-HGS, ba baseline và ε-AMOSA-ALNS). T: phút, E: số pin đầy. Đỏ đậm = HV tốt hơn. "
-          "Nguồn: %s" % EPS_MD)
-notes(s, "ε-AMOSA-ALNS ở đây là bản nhóm chuyển thể cho bài toán này, không phải mã gốc của tác giả. PRISM-HGS lấy trung bình 10 seed, "
-         "ε-AMOSA-ALNS chỉ có seed 1. Ở C101_A và C201_B, cả 10 front của PRISM-HGS đều có lời giải trội lời giải của ε-AMOSA-ALNS. "
-         "Trên bộ 112 instance × 5 seed: ε-AMOSA-ALNS khả thi 559/560 lần, PRISM-HGS 555/560; HV của hai đợt đó chuẩn hoá riêng nên không so. "
-         "Ở RC205_A thì ngược lại: lời giải của nó tốt hơn mọi front của PRISM-HGS, cùng hướng với điểm yếu ở cửa sổ rộng đã thấy khi so "
-         "với ba baseline. Muốn kết luận phải chạy đủ 24 instance × 10 seed.")
 
 s = content("HV theo họ instance")
 fam = {}      # normalised HV per family and variant, from the summary
@@ -1531,13 +1487,17 @@ def find(title_text):
     return next(el for el, sl in zip(list(sld), prs.slides) if slide_title(sl) == title_text)
 
 
-for gone in ("Vấn đề nghiên cứu", "Khoảng trống nghiên cứu và thuật toán nền"):   # deleted by the team
+for gone in ("Vấn đề nghiên cứu", "Khoảng trống nghiên cứu và thuật toán nền",
+             "Chỉ số đánh giá"):   # deleted by the team
     el = find(gone)
     prs.part.drop_rel(el.rId)
     sld.remove(el)
 moved = find("Đóng góp của nghiên cứu")      # moved by the team to section 04, after the PRISM-HGS diagram
 sld.remove(moved)
 find("Sơ đồ PRISM-HGS").addnext(moved)
+moved = find("HV trên hai instance thật: C101_A và R205_A")      # moved by the user after the HV tables
+sld.remove(moved)
+find("HV chuẩn hoá từng instance (2/2)").addnext(moved)
 
 prs.save(OUT)
 print("saved", OUT, len(prs.slides), "slides")

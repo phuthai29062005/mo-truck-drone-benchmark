@@ -24,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 TEMPLATE = "slides/_render/hust.pptx"
-OUT = "slides/PRISM-HGS_slides_v5.pptx"     # v1 to v4 are kept; v4 holds the user's own edits of 21/12
+OUT = "slides/PRISM-HGS_slides_v6.pptx"     # v1 to v5 are kept; v4 holds the user's own edits of 21/12
 
 NAVY = RGBColor(0x00, 0x33, 0x66)
 RED = RGBColor(0xC0, 0x20, 0x34)
@@ -1202,6 +1202,39 @@ if True:        # the main-set run with the strengthened baselines
                  "R205_A và RC205_A (cửa sổ thời gian rộng)." % (e_better, n_inst))
     LIT_SUMMARY = dict(wtl=lit_wtl, norm=norm_avg, e_better=e_better, n=n_seeds)
 
+# the team's own run on all 112 instances (scripts/summarize_team_csv.py)
+TEAM_MD = "results/summary_team_csv_112.md"
+team = [[c.strip() for c in ln.strip("|\n").split("|")] for ln in open(TEAM_MD) if ln.startswith("|")][2:]
+rows = [["Họ", "Số\ninstance", "HV trung bình\nPRISM-HGS", "HV trung bình\nε-AMOSA-ALNS", "Độ lệch chuẩn\nPRISM-HGS",
+         "Độ lệch chuẩn\nε-AMOSA-ALNS", "Lần chạy khả thi\nPRISM-HGS", "Lần chạy khả thi\nε-AMOSA-ALNS"]] + team
+s = content("PRISM-HGS và ε-AMOSA-ALNS: 112 instance × 5 seed × 60 s")
+tbl = table(s, 0.5, 1.0, 12.35, rows, [1.5, 1.0, 1.6, 1.7, 1.6, 1.7, 1.6, 1.65], size=13.5, head_size=12, row_h=0.355,
+            head_h=0.6, bold_first_col=True, highlight=[len(rows) - 1])
+for i, c in enumerate(team, start=1):      # only the feasible counts are on a common scale
+    a, b = int(c[6].split("/")[0]), int(c[7].split("/")[0])
+    for j, good in ((6, a >= b), (7, b >= a)):
+        for run in tbl.cell(i, j).text_frame.paragraphs[0].runs:
+            if good:
+                run.font.bold = True
+                run.font.color.rgb = RED
+box(s, 0.5, 4.95, 6.0, 1.3)
+text(s, 0.65, 4.98, 5.7, 1.24, [
+    {"text": "PRISM-HGS: HV %s ± %s; ε-AMOSA-ALNS: HV %s ± %s" % (team[-1][2], team[-1][4], team[-1][3], team[-1][5]),
+     "bullet": True, "size": 14, "space": 4},
+    {"text": "Khả thi: %s so với %s; các lần không khả thi đều ở RC201_B và RC206_B" % (team[-1][6], team[-1][7]),
+     "bullet": True, "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+box(s, 6.85, 4.95, 6.0, 1.3, fill=REDTINT)
+text(s, 7.0, 4.98, 5.7, 1.24, [
+    {"runs": [("Cách đọc: ", {"bold": True, "color": RED}),
+              ("HV mỗi thuật toán chuẩn hoá theo các lần chạy của chính nó, nên hai cột HV không cùng thang và không dùng để "
+               "xếp hạng. So trên cùng thang: slide sau.", {})], "size": 14, "space": 0}], anchor=MSO_ANCHOR.MIDDLE)
+source(s, "HV chưa chia cho 1.21 (tối đa 1.21). Độ lệch chuẩn: qua 5 seed, lấy trung bình trên các instance. Đỏ đậm = khả thi nhiều hơn. "
+          "Nguồn: %s" % TEAM_MD)
+notes(s, "Tổng hợp từ hai file hv_summary của nhóm. HV ở đây cho biết các lần chạy gần front tốt nhất của chính thuật toán đó đến đâu: "
+         "PRISM-HGS ổn định hơn. Nó không cho biết front nào tốt hơn. Ví dụ RC205_A: theo hai file là 0.959 và 0.528, nhưng trên cùng "
+         "thang thì lời giải của ε-AMOSA-ALNS (seed 1, chạy thử) trội mọi front của PRISM-HGS. Muốn xếp hạng trên 112 instance cần file "
+         "front gốc của cả hai.")
+
 # one-seed trial of the adapted algorithm of Zhang et al. 2026 (scripts/compare_eps_trial.py)
 EPS_MD = "results/summary_eps_trial_6x1.md"
 eps_rows = [[c.strip() for c in ln.strip("|\n").split("|")] for ln in open(EPS_MD) if ln.startswith("|")][2:]
@@ -1212,7 +1245,7 @@ for c in eps_rows:
 hv_p = [float(c[1]) for c in eps_rows]
 hv_e = [float(c[4]) for c in eps_rows]
 rows.append(["Trung bình", "%.3f" % (sum(hv_p) / len(hv_p)), "%.3f" % (sum(hv_e) / len(hv_e)), "", "", "", ""])
-s = content("So với ε-AMOSA-ALNS (Zhang 2026): chạy thử 6 instance")
+s = content("So với ε-AMOSA-ALNS trên cùng thang HV: chạy thử 6 instance")
 tbl = table(s, 0.5, 1.0, 12.35, rows, [1.45, 2.3, 1.75, 1.75, 1.9, 1.75, 1.45], size=13.5, head_size=12, row_h=0.41,
             head_h=0.72, bold_first_col=True, highlight=[len(rows) - 1])
 for i, (a, b) in enumerate(zip(hv_p + [sum(hv_p) / len(hv_p)], hv_e + [sum(hv_e) / len(hv_e)]), start=1):
@@ -1402,7 +1435,7 @@ s = content("Hạn chế và mối đe doạ tính hợp lệ")
 lims = [("Chưa thắng mọi nơi", "Hoà 5–6/24 instance, thua RC205_A. Năng lượng nhỏ nhất kém baseline ở 14/24, rõ nhất ở instance "
                                 "cửa sổ rộng (R205_A +9.7%, RC205_A +5.7%)."),
         ("Phạm vi thử nghiệm", "24 instance × 10 seed × 60 s, ngắn hơn giao thức 600 s × 30 lần; chỉ Solomon 100 khách. So với "
-                               "ε-AMOSA-ALNS mới có 6 instance × 1 seed; thua ở R205_A và RC205_A."),
+                               "ε-AMOSA-ALNS trên cùng thang mới có 6 instance × 1 seed; thua ở R205_A và RC205_A."),
         ("Chọn cấu hình", "Một phần cấu hình được chọn trên 6 trong 24 instance so sánh; phần còn lại chọn trên các instance Solomon khác."),
         ("Giả định mô hình", "Giờ đóng depot không là ràng buộc cứng (12/3120 điểm về muộn); drone không tốn năng lượng khi chờ mở cửa sổ / phục vụ tại khách; "
                              "f₂ cộng kWh diesel với kWh điện; biến thể A dùng hệ số đường vòng 1.0.")]

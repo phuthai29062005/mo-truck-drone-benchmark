@@ -1,0 +1,130 @@
+BA THUẬT TOÁN SO SÁNH: BẢN CŨ VÀ BẢN ĐÃ SỬA
+
+Tên đầy đủ (trong ngoặc là tên ghi trên slide):
+1. Thuật toán di truyền sắp xếp không trội, phiên bản hai (NSGA-II, bản sửa: NSGA-II+)
+2. Thuật toán di truyền sắp xếp không trội, phiên bản ba (NSGA-III, bản sửa: NSGA-III+)
+3. Thuật toán tiến hoá đa mục tiêu dựa trên phân rã (MOEA/D, bản sửa: MOEA/D+)
+
+Ba thuật toán dùng chung cách biểu diễn, khởi tạo, lai ghép, đột biến và xếp drone (phần A và B).
+Chúng chỉ khác nhau ở cách chọn lọc (phần C).
+
+
+============================================================
+PHẦN A. BẢN CŨ (dùng chung cho cả ba thuật toán)
+============================================================
+
+1. Biểu diễn lời giải
+   Mỗi lời giải gồm năm chuỗi gen:
+   - thứ tự phục vụ khách hàng;
+   - mỗi khách do xe tải hay drone giao;
+   - mỗi khách thuộc xe nào;
+   - drone hạ xuống ở điểm nào;
+   - drone được sạc bao nhiêu phần pin.
+
+2. Khởi tạo quần thể (100 lời giải)
+   - 80% số lời giải: xếp khách theo hạn giao hàng, có cộng thêm nhiễu ngẫu nhiên nhỏ.
+   - 20% số lời giải: thứ tự khách hoàn toàn ngẫu nhiên.
+   - Khách được gán vào xe sao cho ít trễ và phục vụ được sớm nhất.
+   - Việc chọn drone, điểm hạ và mức sạc là ngẫu nhiên.
+
+3. Lai ghép
+   - Thứ tự khách: giữ một đoạn liên tiếp của cha, phần còn lại điền theo thứ tự của mẹ.
+   - Bốn chuỗi gen còn lại: mỗi khách lấy ngẫu nhiên từ cha hoặc mẹ, xác suất 50% mỗi bên.
+
+4. Đột biến
+   - Thứ tự khách: xác suất 80%, chọn một trong ba cách là đổi chỗ hai khách, đảo ngược một đoạn,
+     hoặc chuyển một khách sang vị trí khác.
+   - Bốn chuỗi gen còn lại: mỗi khách có xác suất nhỏ bị đổi sang giá trị ngẫu nhiên.
+
+5. Tìm kiếm cục bộ
+   Không có.
+
+6. Quyết định về drone
+   Đọc trực tiếp từ gen, tức là do ngẫu nhiên và tiến hoá quyết định.
+
+Nhược điểm: tiến hoá phải tự tìm mọi quyết định cùng lúc. Lai ghép và đột biến dễ phá hỏng lộ trình tốt,
+nên khó tìm được lời giải khả thi và lời giải chất lượng cao.
+
+
+============================================================
+PHẦN B. BẢN ĐÃ SỬA (dùng chung cho cả ba thuật toán)
+============================================================
+
+1. Biểu diễn lời giải
+   Danh sách các lộ trình. Mỗi lộ trình là thứ tự khách hàng của một xe.
+   Không còn gen cho drone, điểm hạ và mức sạc.
+   Nguồn: Ombuki và cộng sự 2006; Tan và cộng sự 2006; Garcia-Najera và Bullinaria 2011.
+
+2. Khởi tạo quần thể (100 lời giải)
+   - 25% số lời giải: phương pháp chèn thứ nhất của Solomon. Bắt đầu lộ trình bằng khách xa kho nhất
+     hoặc khách có hạn giao sớm nhất, rồi lần lượt chèn khách có lợi nhất mà không làm ai bị trễ.
+   - 75% số lời giải: lấy khách theo thứ tự ngẫu nhiên, chèn mỗi khách vào chỗ tăng quãng đường ít nhất
+     mà vẫn khả thi.
+   Nguồn: Solomon 1987; Garcia-Najera và Bullinaria 2011.
+
+3. Lai ghép lộ trình với chi phí tốt nhất
+   - Chọn ngẫu nhiên một lộ trình của mẹ.
+   - Xoá các khách trong lộ trình đó khỏi bản sao của cha.
+   - Chèn lại từng khách vào chỗ tăng quãng đường ít nhất mà vẫn khả thi.
+   Nguồn: Ombuki và cộng sự 2006.
+
+4. Đột biến
+   Xác suất 10%: đảo ngược hai hoặc ba khách liên tiếp trong một lộ trình.
+   Nếu lộ trình bị trễ hơn thì bỏ thay đổi đó.
+   Nguồn: Ombuki và cộng sự 2006; Garcia-Najera và Bullinaria 2011.
+
+5. Tìm kiếm cục bộ
+   Xác suất 40% cho mỗi lời giải con. Mục tiêu là giảm quãng đường, bằng ba phép:
+   - chuyển một khách sang vị trí khác;
+   - đổi chỗ hai khách;
+   - đảo ngược một đoạn trong cùng một lộ trình.
+   Mỗi khách chỉ thử với 10 khách gần nhất để tiết kiệm thời gian.
+   Nguồn: Pan và cộng sự 2026; Toth và Vigo 2003.
+
+6. Quyết định về drone: xếp lộ trình trước, chọn drone sau
+   - Khách chỉ drone tới được: luôn giao bằng drone, thử nhiều vị trí phóng và hạ rồi lấy cách tốt nhất.
+   - Khách xe tải và drone đều tới được: xét từ khách giúp xe tải tiết kiệm nhiều quãng đường nhất.
+     Chuyển sang drone nếu năng lượng giảm, pin đủ, không trễ thêm và không làm tăng thời điểm
+     hoàn thành toàn bộ.
+   Nguồn: Murray và Chu 2015.
+
+Không có thành phần nào lấy từ thuật toán đề xuất PRISM-HGS.
+
+
+============================================================
+PHẦN C. PHẦN RIÊNG CỦA TỪNG THUẬT TOÁN
+============================================================
+
+1. THUẬT TOÁN DI TRUYỀN SẮP XẾP KHÔNG TRỘI, PHIÊN BẢN HAI
+   Bản cũ:
+   - Chọn cha mẹ bằng cách so từng cặp: ưu tiên lời giải ở lớp không trội tốt hơn; nếu cùng lớp thì
+     ưu tiên lời giải ở vùng thưa hơn.
+   - Gộp cha mẹ với con, xếp thành các lớp không trội, giữ lại 100 lời giải. Lớp cuối cùng không đủ chỗ
+     thì ưu tiên lời giải ở vùng thưa.
+   Bản đã sửa:
+   - Phần chọn lọc giữ nguyên hoàn toàn.
+   - Thay toàn bộ phần A bằng phần B.
+
+2. THUẬT TOÁN DI TRUYỀN SẮP XẾP KHÔNG TRỘI, PHIÊN BẢN BA
+   Bản cũ:
+   - Chọn cha mẹ bằng cách so từng cặp: ưu tiên lớp không trội tốt hơn; nếu cùng lớp thì chọn ngẫu nhiên.
+   - Gộp cha mẹ với con, xếp thành các lớp không trội, giữ lại 100 lời giải. Lớp cuối cùng không đủ chỗ
+     thì dùng 100 hướng tham chiếu trải đều, ưu tiên hướng đang có ít lời giải nhất.
+   Bản đã sửa:
+   - Phần chọn lọc giữ nguyên hoàn toàn.
+   - Thay toàn bộ phần A bằng phần B.
+
+3. THUẬT TOÁN TIẾN HOÁ ĐA MỤC TIÊU DỰA TRÊN PHÂN RÃ
+   Bản cũ:
+   - Chia bài toán hai mục tiêu thành 100 bài toán con, mỗi bài có một cặp trọng số riêng.
+   - Mỗi bài toán con có 20 láng giềng (tính cả chính nó), là các bài có trọng số gần nhất.
+     Cha mẹ được chọn trong 20 láng giềng này.
+   - Lời giải con so với láng giềng bằng công thức Tchebycheff, và có thể thay thế cả 20 láng giềng.
+     Vì vậy quần thể dễ bị giống nhau.
+   Bản đã sửa:
+   - Cách chia bài toán con, cách chọn cha mẹ và công thức so sánh giữ nguyên.
+   - Mỗi lời giải con chỉ được thay thế tối đa 2 láng giềng, để quần thể đa dạng hơn.
+     Nguồn: Li và Zhang 2009.
+   - Thay toàn bộ phần A bằng phần B.
+
+Cả ba thuật toán, ở cả hai bản: lời giải vi phạm ràng buộc ít hơn luôn được ưu tiên hơn.
